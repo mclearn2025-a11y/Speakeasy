@@ -1,8 +1,18 @@
-# Communara (formerly Speakeasy) 2.0 — build status
+# Communara (formerly Speakeasy) — build status
 
-Current build: **2.1.0** (Nov 24, 2026), built on the live Speakeasy 1.16.0 (commit 3457c2c). Not released to families yet: it needs testing on real phones and tablets first.
+Current build: **2.1.2** (Dec 2, 2026). Release candidate for the App Store and Google Play: the code, store builds, listing and policies are done. What is left needs McLearn Media's accounts and a real-device check (see LAUNCH-CHECKLIST.md).
 
 Rule for 2.0: only add what makes the app better. A grouped settings menu was tried in rc.1 and taken back out, because on a phone it pushed the settings a full screen down.
+
+## Added in 2.1.1 and 2.1.2 (ready for the stores)
+- **Store apps build in the cloud** on every change (GitHub Actions): iOS compiles, Android makes a test APK. Speak uses the phone's own voices in the store app (Android apps have no web voices), and can use the phone speaker while headphones are in.
+- **Files in the store app** (backups, cards, reports) open the phone's Share sheet. Print becomes Save or share.
+- **iOS permissions:** camera, microphone and photos explanations, and the export-compliance setting. The camera one was missing: iOS would have closed the app when a caregiver filmed a sign.
+- **Terms of use and Help and support pages** (English and Spanish), linked from About, the privacy policy and the stores. Privacy policy dated Dec 2, 2026; now covers sign videos, reports, feedback, camera and microphone. It no longer says Communara never records sound (a filmed sign video can include sound); it says Communara never listens or records on its own.
+- **New address:** the app's own address is now communara.mclearn2025.workers.dev. The old speakeasy address keeps working and shows a one-time note on how to move words over. Saved data keys still use the old internal names on purpose, so nobody loses their words.
+- On large phones (430–500 px wide) the top bar no longer clips the Menu button.
+- Store listing kit (STORE-LISTING.md), screenshots, feature graphic, launch checklist.
+- Tests: 24/24 unit, 43/43 backup (one earlier run showed 31 from a timing slip; two reruns were 43/43), UI speak test, Back-after-Clear, new-address note, top bar at 15 widths, all policy pages load with no errors.
 
 ## Added in 2.1.0
 - **Level 4: 84 core words** for strong communicators, nested like the others: all 48 Level 3 words stay in the same row and column, and 36 new words (open, close, give, take, see, hear, say, think, know, wait, sit, sleep, wash, read, hot, cold, fast, slow, happy, sad, all, some, who, when, why, how, with, for, to, and, please, thank you, hi, bye, now, later) fill 4 new columns and a seventh row (12 x 7). Each has a new 3D picture, a drawn symbol where one exists, and a Spanish word. Every level still has every word (84). Checked: 0 words move from Level 1→2, 2→3 or 3→4 on phone and iPad. On a phone, Level 4 buttons are about 26 px wide, so the level says it is best on a tablet or computer. The separate "Core board" setting was removed; the level (or "Words on the first screen") decides the layout.

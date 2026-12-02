@@ -1,6 +1,6 @@
 {
   "name": "communara-store-app",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "description": "Communara for the App Store and Google Play. Wraps the Communara web app (bundled for offline use) with native speech that can play through the phone speaker even when headphones are connected.",
   "scripts": {

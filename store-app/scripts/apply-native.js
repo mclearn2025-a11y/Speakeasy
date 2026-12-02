@@ -16,12 +16,19 @@ if (fs.existsSync(ios)) {
   const plist = path.join(ios, "Info.plist");
   if (fs.existsSync(plist)) {
     let x = fs.readFileSync(plist, "utf8");
-    if (!x.includes("NSMicrophoneUsageDescription")) {
-      // iPhones only let an app pick the built-in speaker while headphones are in if its sound session also allows recording.
-      // Communara never records; iOS may still ask once. If the person says no, Speak plays in the headphones instead.
-      x = x.replace(/<dict>/, '<dict>\n\t<key>NSMicrophoneUsageDescription</key>\n\t<string>Communara uses this only so the Speak button can talk through the phone speaker while headphones are connected. Nothing is recorded.</string>');
-      fs.writeFileSync(plist, x); console.log("   Info.plist: added the speaker-routing explanation");
-    }
+    // Apple requires a plain reason for every permission. Without the camera one, iOS closes the app when a caregiver films a sign.
+    // Microphone: the phone's camera records sound with a sign video, and iPhones only let an app pick the built-in speaker
+    // while headphones are in if its sound session also allows recording. Communara never listens on its own.
+    const keys = {
+      NSCameraUsageDescription: "Communara uses the camera only when a caregiver chooses to film a sign or take a photo for a word. It stays on this device.",
+      NSMicrophoneUsageDescription: "Communara uses the microphone only for sound in a sign video a caregiver films, and so the Speak button can use the phone speaker while headphones are connected. It never listens on its own.",
+      NSPhotoLibraryUsageDescription: "Communara opens your photos only when you choose a picture or video for a word. It stays on this device.",
+    };
+    let added = [];
+    for (const [k, v] of Object.entries(keys)) if (!x.includes(k)) { x = x.replace(/<dict>/, `<dict>\n\t<key>${k}</key>\n\t<string>${v}</string>`); added.push(k); }
+    // Communara uses no encryption of its own beyond what iOS provides, so App Store Connect won't ask the export question on every upload.
+    if (!x.includes("ITSAppUsesNonExemptEncryption")) { x = x.replace(/<dict>/, "<dict>\n\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>"); added.push("ITSAppUsesNonExemptEncryption"); }
+    if (added.length) { fs.writeFileSync(plist, x); console.log("   Info.plist: added " + added.join(", ")); }
   }
   try {
     require("child_process").execFileSync("ruby", [path.join(__dirname, "add-ios-files.rb")], { stdio: "inherit" });

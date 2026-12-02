@@ -2,7 +2,7 @@
 // and works with no internet from the very first launch (Apple checks this).
 const fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "..", ".."), OUT = path.resolve(__dirname, "..", "www");
-const FILES = ["index.html", "zipbackup.js", "words-data.js", "app.js", "manifest.webmanifest", "privacy.html", "privacy-es.html"];
+const FILES = ["index.html", "zipbackup.js", "words-data.js", "app.js", "manifest.webmanifest", "privacy.html", "privacy-es.html", "terms.html", "support.html"];
 const DIRS = ["fonts", "icons", "symbols", "photos", "schemas"];
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 for (const f of FILES) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));

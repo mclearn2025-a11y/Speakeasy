@@ -20,16 +20,15 @@ App ID: `com.mclearnmedia.communara` · Name: Communara · Seller: McLearn Media
 
 ## Test on real devices before submitting
 - Wired headphones, Bluetooth headphones, and none: games play in headphones; Speak plays from the phone speaker.
-- iPhone: iOS may ask once for the microphone. Communara never records; it needs this setting only to pick
+- iPhone: iOS may ask once for the microphone. Communara never listens on its own; it needs this setting for sound in filmed sign videos and to pick
   the speaker while headphones are in. If someone taps **Don't Allow**, Speak still works, in the headphones.
 - Airplane mode: everything still works (Apple checks this).
 - Backups: Save backup file and Restore from file still work in the app.
 
-## Still to do before the stores
-- App icon and launch screen with the final Communara logo
-- Store listing text, screenshots, privacy answers ("Data not collected")
-- Free version + one-time full unlock (in-app purchase), per the launch plan
-- Apple Developer Program ($99/year) and Google Play Console ($25 once) accounts for McLearn Media LLC
+## Status
+Builds in the cloud on every change (`.github/workflows/store-apps.yml`): iOS compiles for the simulator, Android makes a
+test APK you can download from the Actions run ("communara-android-test"). Icon, splash screens, permissions and version
+numbers are applied automatically. Store listing: `docs/STORE-LISTING.md`. Remaining steps (accounts, signing, a real-device
+check): `docs/LAUNCH-CHECKLIST.md`.
 
-Not built or run yet: this folder was written without Xcode or Android Studio, so the first device build
-may need small fixes. © 2026 McLearn Media LLC.
+© 2026 McLearn Media LLC.
