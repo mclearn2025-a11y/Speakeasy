@@ -579,7 +579,7 @@ function applyLang(code){
   trNode(document.body);   // translate, or put the English back
 }
 function checkLangVoice(){
-  if (LANG==="en" || !synth || !voices.length || checkLangVoice.told===LANG) return;
+  if (LANG==="en" || !synth || !voices.length || checkLangVoice.told===LANG || isStoreApp()) return;
   checkLangVoice.told = LANG;
   if (!bestVoice(LANG)) setTimeout(()=>toast("This device has no voice for this language yet. Open the Menu, then This device, to add one."), 600);
 }
@@ -742,6 +742,7 @@ async function photoCredit(it){
   if (BUNDLED[it.id]){ const b = BUNDLED[it.id]; return `Photo: ${b.a} · ${b.l} · Wikimedia Commons`; }
   const d = photoDB[it.id]; if (!d || !d.src || !d.file) return "";
   if (d.credit) return d.credit;
+  return "Photo: Wikimedia Commons";   // never look anything up online (privacy policy: no other companies contacted)
   try{
     const u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=extmetadata&titles=File:"+encodeURIComponent(d.file);
     const j = await (await fetch(u)).json(); const pg = Object.values(j.query.pages)[0]; const md = pg.imageinfo[0].extmetadata;
@@ -982,7 +983,18 @@ window.addEventListener("pagehide", () => { if (idbTimer) flushIDB(); });
 const BACKUP_KIND = "speakeasy-backup";
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 const installable = () => !!document.querySelector('link[rel="manifest"]') && "serviceWorker" in navigator && /^https?:$/.test(location.protocol);
-const installed = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone===true; } catch { return false; } };
+const installed = () => { try { return isStoreApp() || matchMedia("(display-mode: standalone)").matches || navigator.standalone===true; } catch { return false; } };
+/* Store app: save a file by writing it to the app's cache and opening the phone's share sheet
+   (Save to Files, Drive, email, print...). App frames can't download files the way a browser does. */
+async function nativeShareFile(file, title){
+  const P = isStoreApp() && window.Capacitor.Plugins, FS = P && P.Filesystem, SH = P && P.Share;
+  if (!FS || !SH) return null;
+  const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(file); });
+  const w = await FS.writeFile({path: file.name, data, directory: "CACHE"});
+  try { await SH.share({title, files: [w.uri]}); }
+  catch(e){ if (e && /cancel/i.test(String(e.message||e))) return false; throw e; }
+  return true;
+}
 const addedWords = d => Object.values((d&&d.custom)||{}).reduce((n,a)=>n+((a&&a.length)||0),0);
 /* 2.0: a weekly backup reminder. Anything a family made (words, topics, contacts, filmed signs, their name, words learned) is worth saving. */
 const BACKUP_EVERY = 7*864e5;
@@ -1020,6 +1032,10 @@ async function saveBackupFile(){
     catch(e){ toast(e && e.code==="declined" ? "Backup file not saved." : "Saving files isn't available here. Use Copy backup text instead."); return false; }
   }
   const file = new File([text], name, {type:"application/zip"});
+  if (isStoreApp()){
+    try { const r = await nativeShareFile(file, "Communara backup"); if (r) { markBackedUp(); toast(okMsg("Backup sent. Keep it somewhere safe.")); return true; } if (r===false) return false; }
+    catch { toast("This device couldn't share the file. Use Copy backup text instead."); return false; }
+  }
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({files:[file]})){
     try { await navigator.share({files:[file], title:"Communara backup"}); markBackedUp(); toast(okMsg("Backup sent. Keep it somewhere safe.")); return true; }
     catch(e){ if (e && e.name==="AbortError") return false; }
@@ -1258,8 +1274,19 @@ const synth = window.speechSynthesis || null;
 let voices = [];
 function loadVoices(){ if(!synth) return; voices = synth.getVoices(); if($("v-voice")) fillVoices(); checkLangVoice(); }
 if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; }
+/* Store app (iPhone, iPad, Android): all speech goes through the phone's own voice engine (SpeakerVoice plugin).
+   Android's app frame has no web speech at all, so without this the app would be silent there. */
+function isStoreApp(){ try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); } catch { return false; } }
+function nativeVoice(){ try { return isStoreApp() && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeakerVoice || null; } catch { return null; } }
 function say(text, cue=false){
   if (!text) return;
+  const nv = nativeVoice();
+  if (nv){
+    const v = voiceNow(), vol = S.volume ?? 1;
+    nv.speak({text: speakable(T(text)), lang: v ? v.lang : LANGS[LANG].tag, rate: cue ? Math.min(2, S.rate*1.2) : S.rate, pitch: S.pitch, volume: cue ? 0.7*vol : vol, speaker: false})
+      .catch(() => { if (synth) { try { synth.cancel(); const u = new SpeechSynthesisUtterance(speakable(T(text))); u.lang = LANGS[LANG].tag; synth.speak(u); } catch { toast(text); } } else toast(text); });
+    return;
+  }
   if (!synth){ toast(text); return; }
   try{
     synth.cancel();
@@ -1746,7 +1773,10 @@ function showBigText(text, note){
   d.onclick = () => d.remove(); document.body.append(d);
 }
 $("msg").onkeydown = e => { if(e.key==="Enter"){ e.preventDefault(); $("speakBtn").onclick(); } };
-$("delBtn").onclick = () => { if (typing) typing=typing.slice(0,-1); else msg.pop(); renderStrip(); refreshPred(); };
+$("delBtn").onclick = () => {
+  // right after Clear, the back arrow brings the message back, so switch, scanning and eye-gaze users can undo too
+  if (!msg.length && !typing && lastCleared && Date.now() - lastCleared.t < 15000){ msg = lastCleared.msg; typing = lastCleared.typing; lastCleared = null; renderStrip(); refreshPred(); return; }
+  if (typing) typing=typing.slice(0,-1); else msg.pop(); renderStrip(); refreshPred(); };
 $("clrBtn").onclick = () => {
   if (msg.length || typing){ lastCleared = {msg:[...msg], typing, t:Date.now()}; setTimeout(() => { if (!msg.length && !typing) renderStrip(); }, 15100); }
   msg=[]; typing=""; renderStrip(); refreshPred(); };
@@ -2525,7 +2555,7 @@ document.addEventListener("keydown", e=>{ if (e.key==="Escape"){ const s=[...doc
 /* v1.16: trial feedback. Families answer a few questions and send them by email or text from their own phone.
    Nothing is sent by Communara itself. To remove this section later, set FEEDBACK_ON to false. */
 const FEEDBACK_ON = true;
-const APP_VER = "Communara 2.1.0";   // keep in step with VERSION in sw.js
+const APP_VER = "Communara 2.1.1";   // keep in step with VERSION in sw.js
 const FEEDBACK_EMAIL = "Mclearn2025@gmail.com", FEEDBACK_PHONE = "6018089559";
 const FB_RATE = [
   ["setup","How easy was it to set up?"],
@@ -3474,6 +3504,10 @@ async function saveCardFile(){
     catch(e){ toast(e && e.code==="declined" ? "Card not saved." : "Saving files isn't available here."); return false; }
   }
   const file = new File([blob], name, {type:"text/html"});
+  if (isStoreApp()){
+    try { const r = await nativeShareFile(file, "How to talk with me"); if (r) return done("Card sent."); if (r===false) return false; }
+    catch { toast("This device couldn't share the file."); return false; }
+  }
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({files:[file]})){
     try { await navigator.share({files:[file], title:"How to talk with me"}); return done("Card sent."); }
     catch(e){ if (e && e.name==="AbortError") return false; }
@@ -3526,6 +3560,7 @@ const REPORT_CSS = `.rep{font-family:Georgia,'Times New Roman',serif;color:#222;
 .rep .lines{height:150px;background:repeating-linear-gradient(#fff 0 29px,#ccc 29px 30px)}
 .rep .small{color:#555;font-size:13px}.rep footer{margin-top:14px;font-size:12px;color:#777;border-top:1px solid #eee;padding-top:6px}`;
 function printReport(){
+  if (isStoreApp()) return saveReportFile();   // app frames can't print directly; the share sheet has Print
   let area = $("printArea"); if (!area){ area = el("div"); area.id = "printArea"; document.body.append(area); }
   area.innerHTML = `<style>${REPORT_CSS}</style>` + reportHTML();
   document.body.classList.add("printing");
@@ -3538,6 +3573,10 @@ async function saveReportFile(){
   const nm = (state.profile.name || "report").replace(/[^\w-]+/g,"-").replace(/^-+|-+$/g,"") || "report";
   const html = `<!doctype html><html lang="${LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(T("Communication progress report"))}</title><style>body{margin:0;padding:16px;background:#fff}@page{margin:12mm}${REPORT_CSS}</style></head><body>${reportHTML()}</body></html>`;
   const name = `Communara-report-${nm}-${stampOf(new Date())}.html`, file = new File([html], name, {type:"text/html"});
+  if (isStoreApp()){
+    try { const r = await nativeShareFile(file, T("Communication progress report")); if (r) { toast(T("Report sent.")); return; } if (r===false) return; }
+    catch { toast(T("This device blocked the file.")); return; }
+  }
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({files:[file]})){
     try { await navigator.share({files:[file], title:T("Communication progress report")}); toast(T("Report sent.")); return; } catch(e){ if (e && e.name==="AbortError") return; }
   }
@@ -3545,6 +3584,7 @@ async function saveReportFile(){
   catch { toast(T("This device blocked the file.")); }
 }
 function printCard(){
+  if (isStoreApp()) return saveCardFile();     // app frames can't print directly; the share sheet has Print
   let area = $("printArea"); if (!area){ area = el("div"); area.id = "printArea"; document.body.append(area); }
   area.innerHTML = cardHTML();
   document.body.classList.add("printing");

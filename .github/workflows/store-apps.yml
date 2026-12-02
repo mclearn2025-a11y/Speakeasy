@@ -1,0 +1,74 @@
+name: Build store apps
+
+# Builds Communara for Android and iPhone/iPad on GitHub's computers.
+# - Android: an installable test app (communara-android-test.apk) to download from the run's "Artifacts".
+# - iPhone/iPad: checks that the app builds for the iOS Simulator. Installing on a real iPhone or sending
+#   to the App Store needs McLearn Media's Apple Developer account (see docs/LAUNCH-CHECKLIST.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "store-app/**"
+      - "index.html"
+      - "app.js"
+      - "words-data.js"
+      - "zipbackup.js"
+      - "symbols/**"
+      - ".github/workflows/store-apps.yml"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: store-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install
+      - run: npm run copy-web
+      - run: npx cap add android
+      - run: node scripts/apply-native.js
+      - name: App icon and launch screen
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#8a3a1a' --iconBackgroundColorDark '#8a3a1a' --splashBackgroundColor '#f8f0e4' --splashBackgroundColorDark '#281812'
+      - run: npx cap sync android
+      - name: Build the test app
+        working-directory: store-app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk communara-android-test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: communara-android-test
+          path: store-app/communara-android-test.apk
+
+  ios:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: store-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run copy-web
+      - run: npx cap add ios
+      - run: gem install xcodeproj --user-install || sudo gem install xcodeproj
+      - run: node scripts/apply-native.js
+      - name: App icon and launch screen
+        run: npx --yes @capacitor/assets generate --ios --iconBackgroundColor '#8a3a1a' --splashBackgroundColor '#f8f0e4' --splashBackgroundColorDark '#281812'
+      - run: npx cap sync ios
+      - name: Build for the iOS Simulator (no signing needed)
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
+        shell: bash -o pipefail {0}

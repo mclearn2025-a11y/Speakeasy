@@ -23,7 +23,27 @@ if (fs.existsSync(ios)) {
       fs.writeFileSync(plist, x); console.log("   Info.plist: added the speaker-routing explanation");
     }
   }
-  console.log("   iOS: in Xcode, drag the two .swift files into the App group once if they are not listed (Add to target: App).");
+  try {
+    require("child_process").execFileSync("ruby", [path.join(__dirname, "add-ios-files.rb")], { stdio: "inherit" });
+  } catch {
+    console.log("   iOS: couldn't add the Swift files automatically (needs Ruby + the xcodeproj gem).");
+    console.log("   In Xcode, drag SpeakerVoicePlugin.swift and CommunaraViewController.swift into the App group once (Add to target: App).");
+  }
+}
+// Version numbers come from package.json (2.1.0 → Android versionCode 20100, iOS build 20100)
+const ver = require(path.join(HERE, "package.json")).version;
+const code = ver.split(".").map(Number).reduce((a, n, i) => a + n * [10000, 100, 1][i], 0);
+const pbx = path.join(HERE, "ios", "App", "App.xcodeproj", "project.pbxproj");
+if (fs.existsSync(pbx)) {
+  let x = fs.readFileSync(pbx, "utf8");
+  x = x.replace(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${ver};`).replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${code};`);
+  fs.writeFileSync(pbx, x); console.log(`   iOS version ${ver} (${code})`);
+}
+const gradle = path.join(HERE, "android", "app", "build.gradle");
+if (fs.existsSync(gradle)) {
+  let x = fs.readFileSync(gradle, "utf8");
+  x = x.replace(/versionCode \d+/, `versionCode ${code}`).replace(/versionName "[^"]*"/, `versionName "${ver}"`);
+  fs.writeFileSync(gradle, x); console.log(`   Android version ${ver} (${code})`);
 }
 // Android
 const android = path.join(HERE, "android", "app", "src", "main");
