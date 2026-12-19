@@ -1,0 +1,38 @@
+name: Communara 2.2 release candidate tests
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [communara/ux-reliability-v2.2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax and unit tests
+        run: |
+          node --check app.js
+          node --check sw.js
+          npm test
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Start local test server
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/communara-http.log 2>&1 &
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/index.html >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Communication, original photo, modal, speech, and offline regressions
+        run: node tests/communara-upgrade.e2e.cjs http://127.0.0.1:8765
+      - name: Existing backup and restore integration
+        run: |
+          mkdir -p /tmp/communara-backups
+          node tests/browser-backup.e2e.cjs http://127.0.0.1:8765 /tmp/communara-backups

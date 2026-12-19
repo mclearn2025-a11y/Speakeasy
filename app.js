@@ -439,7 +439,7 @@ I18N.es.ui["Back"] = "Atrás";
 I18N.es.ui["Clear"] = "Borrar";
 I18N.es.ui["How"] = "Cómo";
 I18N.es.ui["📲 Save to this device so it works without Wi-Fi."] = "📲 Guárdela en este aparato para usarla sin Wi-Fi.";
-I18N.es.ui["Speak the way people talk: add “to” where it's missing (I want eat → I want to eat)"] = "Hablar como habla la gente: agregar “to” donde falta, solo en inglés (I want eat → I want to eat)";
+I18N.es.ui["Optional grammar smoothing: add “to” where it's missing (I want eat → I want to eat)"] = "Hablar como habla la gente: agregar “to” donde falta, solo en inglés (I want eat → I want to eat)";
 I18N.es.ui["More words"] = "Más palabras";
 I18N.es.ui["12 big words first"] = "12 palabras grandes primero";
 I18N.es.ui["24 words first"] = "24 palabras primero";
@@ -470,6 +470,7 @@ I18N.es.ui["The last four weeks"] = "Las últimas cuatro semanas";
 I18N.es.ui["Week"] = "Semana";
 I18N.es.ui["Words tapped"] = "Palabras tocadas";
 I18N.es.ui["Messages spoken"] = "Mensajes dichos";
+I18N.es.ui["Speak requests"] = "Solicitudes de voz";
 I18N.es.ui["Days used"] = "Días de uso";
 I18N.es.ui["Different words used, all time:"] = "Palabras distintas usadas en total:";
 I18N.es.ui["Practice: right on"] = "Práctica: acertó en";
@@ -495,6 +496,26 @@ Object.assign(I18N.es.words, {"core-48": "abrir", "core-49": "cerrar", "core-50"
 I18N.es.ui["84 words"] = "84 palabras";
 I18N.es.ui["All 84"] = "Las 84";
 I18N.es.ui["All 84 core words on one screen, for strong communicators. Every word stays where it was at Level 3; 36 new words are added to the right and below. Best on a tablet or computer, because the buttons are small on a phone."] = "Las 84 palabras básicas en una pantalla, para quienes ya se comunican mucho. Cada palabra se queda donde estaba en el Nivel 3; se agregan 36 palabras nuevas a la derecha y abajo. Mejor en tableta o computadora, porque en un teléfono los botones son pequeños.";
+Object.assign(I18N.es.ui, {
+  "Show":"Mostrar","Stop":"Detener","Show message":"Mostrar mensaje","Stop speech":"Detener voz","Voice unavailable. You can show the message instead.":"Voz no disponible. Puede mostrar el mensaje.",
+  "Speaking…":"Hablando…","Speech stopped.":"Voz detenida.","Speech finished.":"Mensaje hablado.","Trying an offline voice…":"Probando una voz sin internet…",
+  "Voice not yet confirmed.":"Voz aún no confirmada.","A voice is available only online.":"Solo hay una voz con internet.",
+  "Native speech engine available; use a real device to confirm the downloaded voice.":"Motor de voz nativo disponible; compruebe la voz descargada en el dispositivo.",
+  "Optional grammar smoothing: add “to” where it's missing (I want eat → I want to eat)":"Gramática opcional: añada «to» cuando falte (solo en inglés).",
+  "Phrases: add to message":"Frases: añadir al mensaje","Phrases: speak now":"Frases: hablar ahora",
+  "Speak a phrase without changing your message.":"Diga una frase sin cambiar su mensaje.",
+  "Quick communication":"Comunicación rápida","Everyday phrases":"Frases cotidianas",
+  "Please stop.":"Por favor, pare.","I need some space.":"Necesito espacio.","Please wait for my answer.":"Por favor, espere mi respuesta.",
+  "I don't understand.":"No entiendo.","I need a break.":"Necesito un descanso.","I feel unsafe.":"No me siento a salvo.",
+  "I am in pain.":"Me duele.","Please find someone I trust.":"Por favor, busque a alguien de mi confianza.",
+  "I need help communicating.":"Necesito ayuda para comunicarme.","I do not consent.":"No doy mi consentimiento.",
+  "Welcome to Communara":"Bienvenido a Communara","Start talking":"Empezar a hablar","Personalize my board":"Personalizar mi tablero",
+  "Choose words and pictures to communicate. You can personalize the board whenever you are ready.":"Elija palabras e imágenes para comunicarse. Puede personalizar el tablero cuando quiera.",
+  "App cache":"Caché de la aplicación","The app is controlled by its offline cache. Photos must be loaded first, and speech needs a downloaded device voice.":"La aplicación usa su caché sin internet. Primero cargue las fotos; para hablar necesita una voz descargada.",
+  "Offline now. Cached content may work; speech depends on a downloaded voice.":"Sin internet. El contenido guardado puede funcionar; la voz depende de una voz descargada.",
+  "Message to speak":"Mensaje para hablar","Display mode":"Modo de visualización",
+  "Use device default":"Usar la voz predeterminada"
+});
 let LANG = "en", L10 = null, L10RE = [];
 const normLang = v => (v && v.lang || "").toLowerCase().replace("_","-");
 const voicesFor = code => voices.filter(v=>normLang(v).startsWith(code));
@@ -506,8 +527,9 @@ function bestVoice(code){
 // the voice to use: their chosen one when it fits the language, otherwise the best one for the language
 function voiceNow(){
   const pick = voices.find(v=>v.voiceURI===S.voiceURI);
-  if (pick && normLang(pick).startsWith(LANG)) return pick;
-  return LANG==="en" && !pick ? null : bestVoice(LANG);
+  if (pick && normLang(pick).startsWith(LANG) && (navigator.onLine || pick.localService)) return pick;
+  const best = bestVoice(LANG);
+  return best && (navigator.onLine || best.localService) ? best : null;
 }
 // ---- translating screen text ----
 function trCore(s){
@@ -669,15 +691,15 @@ async function deviceFacts(){
   const P = platform(), langName = LANGS[LANG].name, vs = synth ? voicesFor(LANG) : [];
   const offline = vs.filter(v=>v.localService);
   const rows = [];
-  rows.push(!synth ? ["bad","Speaking out loud", "This browser can't speak. Messages show as text. Try Safari on iPhone or iPad, Chrome on Android, or Chrome or Edge on a computer."]
+  rows.push(nativeVoice() ? ["info","Speaking out loud","Native speech engine available; use a real device to confirm the downloaded voice."] : !synth ? ["bad","Speaking out loud", "This browser can't speak. Messages show as text. Try Safari on iPhone or iPad, Chrome on Android, or Chrome or Edge on a computer."]
     : !vs.length ? ["bad",`A ${langName} voice`, `This device has no ${langName} voice yet, so Communara can't say words in ${langName}. ` + VOICE_STEPS[P]]
     : !offline.length ? ["warn",`A ${langName} voice`, `There's a ${langName} voice, but it needs internet. Download one so it talks offline too. ` + VOICE_STEPS[P]]
     : ["ok",`A ${langName} voice`, `${offline.length} ${langName} ${offline.length===1?"voice":"voices"} on this device work offline.`]);
   rows.push(installed() ? ["ok","Saved to this device","It opens like an app from the home screen."] : ["warn","Saved to this device","Not saved yet. Tap Save to this device below for the steps."]);
   const sw = "serviceWorker" in navigator && navigator.serviceWorker.controller;
-  rows.push(sw ? ["ok","Works without Wi-Fi","Words, photos and games are stored on this device."] : ["warn","Works without Wi-Fi", installable() ? "Not ready yet. Open Communara once more with internet, then it works offline." : "A preview link needs internet. Open Communara from its own web address to use it offline."]);
+  rows.push(sw ? ["info","App cache","The app is controlled by its offline cache. Photos must be loaded first, and speech needs a downloaded device voice."] : ["warn","Works without Wi-Fi", installable() ? "Not ready yet. Open Communara once more with internet, then it works offline." : "A preview link needs internet. Open Communara from its own web address to use it offline."]);
   rows.push(health.persisted ? ["ok","Words protected","This device won't clear Communara's storage on its own."] : ["warn","Words protected","The device could clear storage if it runs low on space. Saving Communara to the device and keeping a backup file protects their words."]);
-  rows.push(navigator.onLine ? ["ok","Internet","Connected now. Communara checks for updates when it opens."] : ["ok","Internet","Offline now. Communara still works."]);
+  rows.push(navigator.onLine ? ["ok","Internet","Connected now. Communara checks for updates when it opens."] : ["info","Internet","Offline now. Cached content may work; speech depends on a downloaded voice."]);
   rows.push(["info","Voice control", VCONTROL_STEPS[P]]);
   rows.push(["info","Switches and keyboards","Bluetooth switches and keyboards work with Switch scanning in Settings, Switch and listening access."]);
   rows.push("wakeLock" in navigator ? ["ok","Screen stays on","The screen stays awake while Communara is open."] : ["info","Screen stays on","This browser may let the screen dim. Turn up Auto-Lock or Screen timeout in the device settings."]);
@@ -830,8 +852,8 @@ const idbKey = id => id==="main" ? "state" : "state:"+id;
 function writeReg(){ try { localStorage.setItem(PREG, JSON.stringify(REG)); } catch {} }
 function syncReg(){ const P = state.profile||{}; let e = REG.list.find(x=>x.id===REG.active); if (!e){ e = {id:REG.active}; REG.list.push(e); } e.name = P.name||""; e.avatar = P.avatar||"🙂"; e.lvl = state.settings.lvl||2; writeReg(); }
 const DEFAULT = {
-  settings:{photos:"photos",look:"sparkle",mode:"k",voiceURI:"",rate:0.9,pitch:1,speakOnTap:true,holdMs:0,debounceMs:300,scale:1.1,contrast:false,wordsOnly:false,
-            board:"24",level:"all",scan:"off",scanMs:1500,lock:true,lang:"en",volume:1,dwellMs:0,showText:false,topicOne:true,signs:true,headphones:false,speakerOut:true},
+  settings:{photos:"photos",look:"calm",smooth:false,phraseNow:false,mode:"k",voiceURI:"",rate:0.9,pitch:1,speakOnTap:true,holdMs:0,debounceMs:300,scale:1.1,contrast:false,wordsOnly:false,
+            board:"24",level:"all",scan:"off",scanMs:1500,lock:true,lang:"en",volume:1,dwellMs:0,showText:false,topicOne:false,signs:true,headphones:false,speakerOut:true},
   custom:{}, hidden:[], learned:{}, help:{name:"",contact:"",info:"",contacts:[],address:"",showAddress:false,shareLoc:false}, practice:{right:0,tries:0},
   packs:{birds:true}, topics:[], birdGroup:"all", facts:false, savedAt:0, lastBackup:0,
   stats:{days:{}}, guideSeen:false, modeSet:false, profileAsked:false,
@@ -1292,23 +1314,61 @@ if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; }
    Android's app frame has no web speech at all, so without this the app would be silent there. */
 function isStoreApp(){ try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); } catch { return false; } }
 function nativeVoice(){ try { return isStoreApp() && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeakerVoice || null; } catch { return null; } }
-function say(text, cue=false){
-  if (!text) return;
+let speechGeneration = 0, fullSpeechActive=false;
+function speechStatus(message, failed=false){
+  const n = $("speechStatus");
+  if (n){ n.textContent = T(message); n.dataset.failed = failed ? "1" : "0"; n.hidden = !message; }
+}
+function speechFailure(text, full){
+  speechStatus("Voice unavailable. You can show the message instead.", true);
+  if (full) { if (!document.querySelector(".bigmsg")) showBigText(text, T("Voice unavailable. You can show the message instead.")); }
+  else toast(text);
+}
+function stopSpeaking(){
+  ++speechGeneration; fullSpeechActive=false;
+  try { synth?.cancel(); } catch {}
+  speechStatus("Speech stopped.");
+  $("stopBtn").disabled = true;
+}
+function say(text, cue=false, full=false, speaker=false){
+  if (!text || (cue && fullSpeechActive)) return;
+  fullSpeechActive=full;
+  // The message composed by the communicator is literal. Interface prompts may be localized.
+  const literal = full ? String(text) : T(String(text)), generation = ++speechGeneration;
   const nv = nativeVoice();
-  if (nv){
-    const v = voiceNow(), vol = S.volume ?? 1;
-    nv.speak({text: speakable(T(text)), lang: v ? v.lang : LANGS[LANG].tag, rate: cue ? Math.min(2, S.rate*1.2) : S.rate, pitch: S.pitch, volume: cue ? 0.7*vol : vol, speaker: false})
-      .catch(() => { if (synth) { try { synth.cancel(); const u = new SpeechSynthesisUtterance(speakable(T(text))); u.lang = LANGS[LANG].tag; synth.speak(u); } catch { toast(text); } } else toast(text); });
-    return;
+  const active = () => generation === speechGeneration;
+  const status = (message, failed=false) => { if (active() && !cue) speechStatus(message, failed); };
+  const done = () => { if (!active()) return; fullSpeechActive=false; $("stopBtn").disabled = true; status("Speech finished."); };
+  const fail = () => { if (!active()) return; fullSpeechActive=false; $("stopBtn").disabled = true; if (!cue) speechFailure(literal,full); };
+  function web(voice=voiceNow(), retried=false){
+    if (!active()) return;
+    if (!synth || (!navigator.onLine && (!voice || !voice.localService)) || (voices.length && !voice)) { fail(); return; }
+    try {
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(speakable(literal));
+      if (voice){ u.voice=voice; u.lang=voice.lang; } else u.lang=LANGS[LANG].tag;
+      const vol=S.volume ?? 1; u.rate=cue ? Math.min(2,S.rate*1.2) : S.rate; u.pitch=S.pitch; u.volume=cue ? 0.7*vol : vol;
+      u.onstart=()=>{ if (active() && !cue) { status("Speaking…"); $("stopBtn").disabled=false; } };
+      u.onend=done;
+      u.onerror=e=>{
+        if (!active()) return;
+        if (e.error==="canceled" || e.error==="interrupted"){ fullSpeechActive=false; $("stopBtn").disabled=true; status("Speech stopped."); return; }
+        const fallback=voicesFor(LANG).find(v=>v.localService && v.voiceURI!==voice?.voiceURI);
+        if (!retried && fallback){ status("Trying an offline voice…"); web(fallback,true); }
+        else fail();
+      };
+      if (!cue) $("stopBtn").disabled=false;
+      synth.speak(u);
+    } catch { fail(); }
   }
-  if (!synth){ toast(text); return; }
-  try{
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(speakable(T(text)));
-    const v = voiceNow(); if (v){ u.voice = v; u.lang = v.lang; } else u.lang = LANGS[LANG].tag;
-    u.rate = cue ? Math.min(2, S.rate*1.2) : S.rate; u.pitch = S.pitch; const vol = S.volume ?? 1; u.volume = cue ? 0.7*vol : vol;
-    synth.speak(u);
-  }catch{ toast(text); }
+  if (nv){
+    const v=voiceNow(), vol=S.volume ?? 1;
+    // The native plugin has its own audio routing; don't claim it can be stopped from the web.
+    $("stopBtn").disabled=true;
+    status("Voice not yet confirmed.");
+    nv.speak({text:speakable(literal),lang:v?v.lang:LANGS[LANG].tag,rate:cue?Math.min(2,S.rate*1.2):S.rate,pitch:S.pitch,volume:cue?0.7*vol:vol,speaker})
+      .then(()=>{ if (active()){ fullSpeechActive=false; if (!cue) speechStatus(""); } }).catch(()=>web());
+  } else web();
 }
 /* v2.0 rc.6: speak the way people talk. In English, "I want eat" is spoken as "I want to eat".
    Only "to" is ever added, only between a wanting word and an action word, and the bar still shows their own words. */
@@ -1318,7 +1378,7 @@ function spokenWords(){
   const out = [];
   msg.forEach((w, i) => {
     const word = w.say || w.label, prev = msg[i-1];
-    if (S.smooth!==false && (S.lang||"en")==="en" && prev && w.pos==="verb"
+    if (S.smooth===true && (S.lang||"en")==="en" && prev && w.pos==="verb"
         && TO_BEFORE.has(String(prev.label).toLowerCase()) && !NOT_TO.has(String(w.label).toLowerCase())) out.push("to");
     out.push(word);
   });
@@ -1349,15 +1409,22 @@ function coreOrder(){
 function sections(){ return ["core", ...topicTabs(), ...allGroupKeys(), "phrases"]; }
 function topicTabs(){ return [...Object.keys(PACKS).filter(k=>k==="birds" ? state.packs[k]!==false : state.packs[k]===true), ...state.topics.map(x=>x.id)]; }
 const off = k => !!(S.off && S.off[k]);
-function tabsFor(){ const base=MODE_TABS[m()], at = m()==="k" ? 1 : 3; let t = [...base.slice(0,at), ...topicTabs(), ...base.slice(at)]; if (lv()===1) t = t.filter(x=>x!=="keyboard"); return t.filter(x=>!off(x)); }
+function tabsFor(){ const base=MODE_TABS[m()], at = m()==="k" ? 1 : 3; let t = [...base.slice(0,at), ...topicTabs(), ...base.slice(at)]; return t.filter(x=>!off(x)); }
 function tabMeta(t){ return TAB_META[t] || CATS[t] || PACKS[t] || state.topics.find(x=>x.id===t) || {name:t,sym:"⭐"}; }
 const pictured = it => !!(it.sym || it.art || (it.img && it.img!=="__idb__"));
 
 function hiddenSet(){ return new Set(state.hidden); }
+const QUICK_PHRASES = [
+  ["stop","Please stop.","🛑"],["space","I need some space.","↔️"],
+  ["wait","Please wait for my answer.","⏳"],["understand","I don't understand.","❓"],
+  ["break","I need a break.","⏸️"],["unsafe","I feel unsafe.","🆘"],
+  ["pain","I am in pain.","⚕️"],["trust","Please find someone I trust.","🤝"],
+  ["communicate","I need help communicating.","💬"],["consent","I do not consent.","✋"]
+].map(([id,label,sym])=>({id:"quick-"+id,label,sym,pos:"social",builtin:true}));
 function builtinItems(t){
   if (t==="core") return CORE;
   if (PACKS[t]) return PACKS[t].items;
-  if (t==="phrases") return [...aboutMe(), ...PHRASES[m()].map((p,i)=>({id:`ph-${m()}-${i}`,label:p,sym:PHRASE_SYM[m()][i],pos:"social",builtin:true}))];
+  if (t==="phrases") return [...aboutMe(), ...PHRASES[m()].map((p,i)=>({id:`ph-${m()}-${i}`,label:p,sym:PHRASE_SYM[m()][i],pos:"social",builtin:true})), ...QUICK_PHRASES.map(it=>({...it,label:T(it.label)}))];
   const c = CATS[t]; if(!c) return [];
   return c.items.filter(it=>!it.m || it.m===m()).map(nickOf);
 }
@@ -1557,8 +1624,23 @@ function renderBoard(){
     for (const it of list){ itemsById.set(it.id,it); grid.append(tileFor(it)); }
     if (!list.length) board.append(el("p","note", pack ? "Every word here is hidden. Turn some back on in Settings, Edit words." : "This topic is empty. Add words and photos in Settings, Edit words."));
   } else if (tab==="phrases"){
+    const controls=el("div","phrase-controls");
+    const add=el("button","chipbtn",T("Phrases: add to message")), now=el("button","chipbtn",T("Phrases: speak now"));
+    const choose=value=>{ S.phraseNow=value; save(); add.setAttribute("aria-pressed",String(!value)); now.setAttribute("aria-pressed",String(value)); };
+    add.dataset.scan=now.dataset.scan="1"; add.onclick=()=>choose(false); now.onclick=()=>choose(true);
+    add.setAttribute("aria-pressed",String(!S.phraseNow)); now.setAttribute("aria-pressed",String(!!S.phraseNow)); controls.append(add,now); board.append(controls);
     grid.classList.add("phrases"); grid.style.setProperty("--cols", window.innerWidth>700 ? 2 : 1);
-    for (const it of visibleItems(tab)){ itemsById.set(it.id,it); grid.append(tileFor(it)); }
+    const items=visibleItems(tab), quick=items.filter(it=>it.id.startsWith("quick-"));
+    // Original phrases retain their order; the new group is explicitly labelled.
+    for (const it of items.filter(it=>!it.id.startsWith("quick-"))){ itemsById.set(it.id,it); grid.append(tileFor(it)); }
+    board.append(grid);
+    if (quick.length){
+      const title=el("h2","quick-title",T("Quick communication")), group=el("div","grid phrases");
+      const jump=el("button","chipbtn",T("Quick communication")); jump.dataset.scan="1"; jump.onclick=()=>{title.scrollIntoView({block:"start"}); group.querySelector("button")?.focus({preventScroll:true});}; controls.append(jump); group.style.setProperty("--cols",window.innerWidth>700?2:1);
+      for (const it of quick){ itemsById.set(it.id,it); group.append(tileFor(it)); }
+      board.append(title,group);
+    }
+    return;
   } else if (tab==="groups" && !sub){
     grid.style.setProperty("--cols", window.innerWidth>700 ? 6 : 3);
     for (const k of groupKeys()){
@@ -1655,17 +1737,24 @@ function renderBanner(){
 }
 
 /* ---------------- Choosing ---------------- */
-let lastAct = 0;
+let lastAct = {key:"",time:-Infinity};
 function bump(word){ const w=word.toLowerCase(); if(!w || w.includes(" ")) return; state.learned[w]=(state.learned[w]||0)+1; save(); }
 function activate(node){
   const now = performance.now();
-  if (now - lastAct < S.debounceMs) return;   // ignore accidental double taps
-  lastAct = now;
   const act = node.dataset.act;
+  // Different words, keyboard letters and predictions are never dropped. Respect the user's repeat-tap interval.
+  const actionKey = [act, node.dataset.id, node.dataset.k, node.dataset.w].join("|");
+  if (actionKey===lastAct.key && now-lastAct.time<S.debounceMs) return;
+  lastAct={key:actionKey,time:now};
   if (act==="folder"){ sub = node.dataset.k; renderBoard(); $("board").scrollTop = 0; restartScan(); return; }
   if (act==="tile"){
     const it = itemsById.get(node.dataset.id); if(!it) return;
     if (learn.on) return learnCheck(it,node);
+    if (tab==="phrases" && S.phraseNow){
+      const text=it.say||it.label; sayOutLoud(text);
+      if (S.showText || (S.headphones && !NATIVE_VOICE)) showBigText(text);
+      track("taps"); save(); return;
+    }
     commitTyping();
     /* v1.12.1: on topic pages (Birds, Dogs, Cars...) a new pick replaces the last one, so Speak says only the one just chosen */
     const fromTopic = isTopic(tab);
@@ -1745,14 +1834,14 @@ board.addEventListener("contextmenu", e=>e.preventDefault());
 /* v1.13: look or hover to choose, for eye-gaze and head-mouse users. Rest on a button and it gets chosen.
    Move off and back on to choose the same button again. */
 let dwell = null, dwellDone = null;
-const DWELL_SEL = '#board [data-act], #speakBtn, #delBtn, #clrBtn, #helpBtn, #tabs .tab, .bigmsg';
+const DWELL_SEL = '#board [data-act], #board [data-scan], #speakBtn, #showBtn, #stopBtn:not([disabled]), #delBtn, #clrBtn, #helpBtn, #tabs .tab, .bigmsg .btn';
 document.addEventListener("pointermove", e => {
   if (!S.dwellMs || e.pointerType==="touch") return;
   const t = e.target.closest ? e.target.closest(DWELL_SEL) : null;
   if (dwell && dwell.el===t) return;
   if (dwell){ clearTimeout(dwell.id); dwell.el.classList.remove("dwelling"); dwell = null; }
   if (t !== dwellDone) dwellDone = null;
-  if (!t || t===dwellDone || document.querySelector(".sheet,.helpcard,.game,.bigpic") || (document.querySelector(".bigmsg") && !t.matches(".bigmsg"))) return;
+  if (!t || t===dwellDone || document.querySelector(".sheet,.helpcard,.game,.bigpic,.bigmsg") || (document.querySelector(".bigmsg") && !t.matches(".bigmsg"))) return;
   t.style.setProperty("--hold", S.dwellMs+"ms"); t.classList.add("dwelling");
   dwell = {el:t, id:setTimeout(()=>{ t.classList.remove("dwelling"); dwell = null; dwellDone = t;
     if (t.matches("#board [data-act]")) activate(t); else t.click(); }, S.dwellMs)};
@@ -1763,30 +1852,25 @@ document.addEventListener("pointermove", e => {
    even with headphones on. A web page can't choose the speaker, so on the web Speak also shows the message in big
    letters with a reminder, and the person nearby can read it. */
 const NATIVE_VOICE = (() => { try { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.SpeakerVoice || null; } catch { return null; } })();
-function sayOutLoud(text){
-  if (NATIVE_VOICE && S.speakerOut !== false){
-    const v = voiceNow();
-    NATIVE_VOICE.speak({text: speakable(T(text)), lang: v ? v.lang : LANGS[LANG].tag, rate: S.rate, pitch: S.pitch, volume: S.volume ?? 1, speaker: true})
-      .catch(() => say(text));
-    return;
-  }
-  say(text);
-}
+function sayOutLoud(text){ say(text,false,true,!!NATIVE_VOICE && S.speakerOut!==false); }
 $("speakBtn").onclick = () => { commitTyping(); renderStrip(); const s=sentence(); if(s){ sayOutLoud(s);
   if (S.headphones && !NATIVE_VOICE) showBigText(s, T("🎧 Take off the headphones so they can hear, or show them this."));
   else if (S.showText) showBigText(s);
   track("said"); save(); burst($("speakBtn"),10); flyBird(); } else toast("Choose some words first."); };
 $("msg").onclick = $("speakBtn").onclick;
-/* v1.13: show the message in big letters, for Deaf or hard-of-hearing listeners and loud places */
+$("showBtn").onclick = () => { const s=sentence(); if(s) showBigText(s); else toast("Choose some words first."); };
+$("stopBtn").onclick = stopSpeaking;
+/* Large text is always available, independently of speech or headphones. */
 function showBigText(text, note){
   document.querySelector(".bigmsg")?.remove();
+  stopScan();
   const d = el("div","bigmsg"); d.setAttribute("role","dialog"); d.setAttribute("aria-label", T("Message"));
   const p = el("p"); p.textContent = text; p.dataset.notr = "1";
   if (note) d.append(el("small","bignote", note));
-  d.append(p, el("small", null, T("Tap anywhere to close")));
-  d.onclick = () => d.remove(); document.body.append(d);
+  const close=el("button","btn primary",T("Close")); close.dataset.modalClose="1"; close.onclick=()=>{ d.remove(); restartScan(); };
+  d.append(p,close); document.body.append(d);
 }
-$("msg").onkeydown = e => { if(e.key==="Enter"){ e.preventDefault(); $("speakBtn").onclick(); } };
+$("msg").onkeydown = e => { if(e.target===$("msg") && (e.key==="Enter" || e.key===" ")){ e.preventDefault(); $("speakBtn").onclick(); } };
 $("delBtn").onclick = () => {
   // right after Clear, the back arrow brings the message back, so switch, scanning and eye-gaze users can undo too
   if (!msg.length && !typing && lastCleared && Date.now() - lastCleared.t < 15000){ msg = lastCleared.msg; typing = lastCleared.typing; lastCleared = null; renderStrip(); refreshPred(); return; }
@@ -2036,14 +2120,14 @@ $("learnBtn").onclick = () => learn.on ? stopLearn() : startLearn();
 /* ---------------- Switch and listening scanning ---------------- */
 const scan = {timer:null,i:-1,els:[]};
 function scanTargets(){
-  return [...board.querySelectorAll("[data-scan],[data-act]"), $("speakBtn"), $("formBtn"), $("delBtn"), $("clrBtn"), ...$("tabs").querySelectorAll(".tab")];
+  return [...board.querySelectorAll("[data-scan],[data-act]"), $("speakBtn"), $("showBtn"), $("stopBtn"), $("formBtn"), $("delBtn"), $("clrBtn"), ...$("tabs").querySelectorAll(".tab")].filter(n=>n && !n.disabled && n.getClientRects().length);
 }
 function stopScan(){ clearInterval(scan.timer); scan.timer=null; document.querySelectorAll(".scan-on").forEach(n=>n.classList.remove("scan-on")); }
 function restartScan(delay=0){
   stopScan();
-  if (S.scan==="off" || document.querySelector(".sheet,.helpcard,.game,.bigpic")) return;
+  if (S.scan==="off" || document.querySelector(".sheet,.helpcard,.game,.bigpic,.bigmsg")) return;
   setTimeout(()=>{
-    if (S.scan==="off" || scan.timer) return;
+    if (S.scan==="off" || scan.timer || document.querySelector(".sheet,.helpcard,.game,.bigpic,.bigmsg")) return;
     scan.els = scanTargets(); scan.i = -1;
     scan.timer = setInterval(stepScan, S.scanMs); stepScan();
   }, delay);
@@ -2063,7 +2147,7 @@ function scanSelect(){
 }
 $("switchBar").addEventListener("pointerdown", e=>{ e.preventDefault(); scanSelect(); });
 document.addEventListener("keydown", e=>{
-  if (S.scan==="off" || document.querySelector(".sheet,.helpcard,.game,.bigpic")) return;
+  if (S.scan==="off" || document.querySelector(".sheet,.helpcard,.game,.bigpic,.bigmsg")) return;
   if (e.key===" " || e.key==="Enter"){ e.preventDefault(); scanSelect(); }
 });
 
@@ -2243,7 +2327,7 @@ function openSettingsNow(focus){
       <p class="note">${T(NATIVE_VOICE ? "Games and practice stay in the headphones. The Speak button talks through the phone's speaker, so people nearby can hear." : "Games and practice stay in the headphones. When they tap Speak, the message also shows in big letters so the person nearby can read it. In the Communara app from the app store, Speak talks out loud through the phone's speaker even with headphones on.")}</p>
       ${NATIVE_VOICE?`<div class="row"><label for="v-spk">${T("Speak button always uses the phone's speaker")}</label><input type="checkbox" id="v-spk" ${S.speakerOut!==false?"checked":""}></div>`:""}
       <div class="row"><label for="v-sign">Play their sign when a word is tapped</label><input type="checkbox" id="v-sign" ${S.signs!==false?"checked":""}></div>
-      <div class="row"><label for="v-smooth">Speak the way people talk: add “to” where it's missing (I want eat → I want to eat)</label><input type="checkbox" id="v-smooth" ${S.smooth!==false?"checked":""}></div>
+      <div class="row"><label for="v-smooth">Optional grammar smoothing: add “to” where it's missing (I want eat → I want to eat)</label><input type="checkbox" id="v-smooth" ${S.smooth===true?"checked":""}></div>
       <div class="row"><label for="v-tap">Say each word when tapped</label><input type="checkbox" id="v-tap" ${S.speakOnTap?"checked":""}></div>
       <div class="row"><button class="btn" id="v-test">🔊 Test voice</button><button class="btn" id="v-dev">📱 This device</button></div>
       <p class="note">${synth?"Voices come from this device. Voices marked “needs internet” stop working offline, so pick one without that label for everyday use.":"This browser can't speak out loud. Messages will show as text instead. Try Safari on iPhone or iPad, or Chrome on Android."}</p></div>
@@ -2539,6 +2623,46 @@ async function doInstall(){
   toast(!installable() ? "Open Communara from its own web address to install it." : isIOS ? "In Safari, tap Share, then Add to Home Screen." : "Open your browser's menu and choose Install app.");
 }
 
+// All dialog types share keyboard isolation and focus restoration; the original close handlers are preserved.
+const MODAL_SEL='[role="dialog"]';
+let modalTop=null, modalReturn=null, modalInert=new Map();
+const modalFocusable=d=>[...d.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')].filter(n=>n.getClientRects().length && !n.closest("[hidden]"));
+function modalSync(){
+  const dialogs=[...document.body.children].filter(n=>n.matches(MODAL_SEL)&&!n.hidden);
+  const next=dialogs.at(-1)||null;
+  if (next===modalTop) return;
+  if (!modalTop && next) modalReturn=document.activeElement;
+  modalInert.forEach((old,node)=>{node.inert=old;}); modalInert.clear();
+  modalTop=next;
+  if (!next){
+    if (modalReturn?.isConnected && !modalReturn.hidden) modalReturn.focus({preventScroll:true});
+    else $("menuBtn")?.focus({preventScroll:true});
+    modalReturn=null; restartScan(); return;
+  }
+  for(const node of document.body.children){
+    if (node===next || node.id==="toast" || node.tagName==="SCRIPT" || node.tagName==="STYLE") continue;
+    modalInert.set(node,node.inert); node.inert=true;
+  }
+  next.setAttribute("aria-modal","true"); next.tabIndex=-1;
+  stopScan();
+  const target=modalFocusable(next)[0]||next;
+  target.focus({preventScroll:true});
+}
+new MutationObserver(modalSync).observe(document.body,{childList:true});
+document.addEventListener("keydown",e=>{
+  if(!modalTop || !modalTop.isConnected) return;
+  if(e.key==="Tab"){
+    const fs=modalFocusable(modalTop), first=fs[0], last=fs.at(-1);
+    if(!first){e.preventDefault();modalTop.focus();return;}
+    if(e.shiftKey && (document.activeElement===first || !modalTop.contains(document.activeElement))){e.preventDefault();last.focus(); }
+    else if(!e.shiftKey && (document.activeElement===last || !modalTop.contains(document.activeElement))){e.preventDefault();first.focus(); }
+  } else if(e.key==="Escape"){
+    // Prefer the feature's own Close/Cancel handler (e.g. revoke media URLs).
+    const closer=modalTop.querySelector("[data-modal-close]") || modalFocusable(modalTop).find(n=>n.tagName==="BUTTON" && ["Close","Cancel","Later","Done","Cerrar","Cancelar","Más tarde","Listo"].includes(n.textContent.trim()));
+    if(closer){e.preventDefault();e.stopImmediatePropagation();closer.click();}
+  }
+},true);
+document.addEventListener("focusin",e=>{ if(modalTop?.isConnected && !modalTop.contains(e.target)) (modalFocusable(modalTop)[0]||modalTop).focus({preventScroll:true}); });
 function closeSheets(){ document.querySelectorAll(".sheet").forEach(s=>s.remove()); }
 function makeSheet(label, cls=""){
   stopScan(); closeSheets();
@@ -2571,7 +2695,7 @@ document.addEventListener("keydown", e=>{ if (e.key==="Escape"){ const s=[...doc
 /* v1.16: trial feedback. Families answer a few questions and send them by email or text from their own phone.
    Nothing is sent by Communara itself. To remove this section later, set FEEDBACK_ON to false. */
 const FEEDBACK_ON = true;
-const APP_VER = "Communara 2.1.2";   // keep in step with VERSION in sw.js
+const APP_VER = "Communara 2.2.0 RC1";   // keep in step with VERSION in sw.js
 const FEEDBACK_EMAIL = "Mclearn2025@gmail.com", FEEDBACK_PHONE = "6018089559";
 const FB_RATE = [
   ["setup","How easy was it to set up?"],
@@ -2988,7 +3112,7 @@ function openGuide(which="talk", first=false){
    The level check suggests a starting level. It is not a test score or a diagnosis. */
 const LEVELS = {
   1:{tag:"12 big words first", sym:"🌱", what:"Every word is there. Their 12 starter words fill the first screen, big and highlighted. All the other words are right below. Scroll down to see them.", set:{level:"starter", board:"24", scale:1.3}},
-  2:{tag:"24 words first", sym:"🌿", what:"Every word is there. 24 core words fill the first screen, highlighted, with the rest right below. The 12 words from Level 1 stay in the same spots. Plus the keyboard and word endings.", set:{level:"24", board:"24", scale:1.15}},
+  2:{tag:"24 words first", sym:"🌿", what:"Every word is there. 24 core words fill the first screen, highlighted, with the rest right below. The 12 words from Level 1 stay in the same spots. Word endings are added at this level. The keyboard is available at every level.", set:{level:"24", board:"24", scale:1.15}},
   3:{tag:"48 words", sym:"🌳", what:"All 48 core words on one screen and every tool. Every word stays where it was at Level 2. The new words are added to the right and below.", set:{level:"all", board:"48", scale:1}},
   4:{tag:"84 words", sym:"🌲", what:"All 84 core words on one screen, for strong communicators. Every word stays where it was at Level 3; 36 new words are added to the right and below. Best on a tablet or computer, because the buttons are small on a phone.", set:{level:"84", board:"84", scale:1}}
 };
@@ -3049,7 +3173,7 @@ function renderWho(){
   $("whoNm").textContent = P.name || "Add a profile";
   $("whoLv").textContent = "L" + lv();
   $("whoBtn").setAttribute("aria-label", `${P.name || "No profile name yet"}, Level ${lv()}. Tap to switch people.`);
-  $("findBtn").hidden = lv()===1 || off("find");
+  $("findBtn").hidden = off("find");
   $("formBtn").hidden = lv()===1 || off("endings");
   $("helpBtn").hidden = off("help"); $("learnBtn").hidden = off("practice"); $("menuBtn").hidden = off("menu"); $("whoBtn").hidden = off("people");
   document.querySelector(".strip").hidden = off("msgbar"); $("tabs").hidden = tabsFor().length < 2;
@@ -3191,7 +3315,7 @@ function openProfileEditor(opts={}){
       const pend = q("#f-other").value.trim().slice(0,30); if (pend && !draft.custom.includes(pend)) draft.custom.push(pend);
       for (const n of draft.custom) if (!state.topics.some(t=>t.name.toLowerCase()===n.toLowerCase())) state.topics.push({id:"t-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), name:n, sym:"⭐"});
       if (!state.help.name) state.help.name = name;
-      if (opts.isNew) S.look = (P.age==="young"||P.age==="child") ? "sparkle" : "calm";
+      if (opts.isNew) S.look = "calm";
       state.profileAsked = true;
       const levelChanged = draft.lvl !== lv();
       S.lvl = draft.lvl; if (levelChanged || first) Object.assign(S, LEVELS[draft.lvl].set);
@@ -3333,9 +3457,9 @@ function aboutMe(){
 
 function openHelpCard(){
   stopScan();
-  const H = state.help, kid = m()==="k", C = liveContacts();
+  const H = state.help, kid = ["young","child"].includes(state.profile.age), C = liveContacts();
   const line1 = kid ? "I need help. I can't talk right now." : "I can't speak right now. I use this device to communicate.";
-  const line2 = kid ? "Please find a grown-up I know." : "Please be patient and read my screen.";
+  const line2 = kid ? "Please find someone I trust." : "Please be patient and read my screen.";
   const msgText = T(H.name ? `This is ${H.name}'s talking app. ${H.name} needs help and can't speak right now.` : "This is a message from a talking app. The person with me needs help and can't speak right now."), subj = T("Help needed");
   const card = el("div","helpcard"); card.setAttribute("role","dialog"); card.setAttribute("aria-label","Help card");
   const contactHTML = c => `<div class="hc-c"><div class="hcwho">${esc(whoOf(c))}</div>${c.phone?`<div class="num">${esc(c.phone)}</div>`:""}
@@ -3559,7 +3683,7 @@ function reportHTML(){
     <tr><th>${esc(T("Screen"))}</th>${cell(screen.length?screen.join(", "):T("Standard"))}</tr>
     <tr><th>${esc(T("What helps them"))}</th>${cell(needs.length?needs.join("; "):"–")}</tr>
   </table></section>
-  <section><h2>${esc(T("The last four weeks"))}</h2><table class="grid4"><thead><tr><th>${esc(T("Week"))}</th><th>${esc(T("Words tapped"))}</th><th>${esc(T("Messages spoken"))}</th><th>${esc(T("Days used"))}</th></tr></thead>
+  <section><h2>${esc(T("The last four weeks"))}</h2><table class="grid4"><thead><tr><th>${esc(T("Week"))}</th><th>${esc(T("Words tapped"))}</th><th>${esc(T("Speak requests"))}</th><th>${esc(T("Days used"))}</th></tr></thead>
     <tbody>${weeks.map(w=>`<tr><td>${esc(w.label)}</td><td>${w.taps}</td><td>${w.said}</td><td>${w.used} / 7</td></tr>`).join("")}</tbody></table>
     <p class="small">${esc(T("Different words used, all time:"))} <b>${Object.keys(state.learned).length}</b> · ${esc(T("Practice: right on"))} <b>${pct}</b> ${esc(T("of tries"))}</p></section>
   <section><h2>${esc(T("Most used words"))}</h2>${top.length?`<p class="words">${top.map(([w,n])=>`<span>${esc(fix(w))} <small>${n}</small></span>`).join(" ")}</p>`:`<p class="small">${esc(T("No words used yet."))}</p>`}</section>
@@ -3644,7 +3768,12 @@ wake(); document.addEventListener("visibilitychange", wake);
 try{ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && document.querySelector('link[rel="manifest"]')) navigator.serviceWorker.register("sw.js").catch(()=>{}); }catch{}
 if (!synth) toast("This browser can't speak out loud. Messages will show as text.");
 // first visit: show the guide once (it opens on the caregiver steps, since a caregiver usually sets things up)
-setTimeout(()=>{ if (document.querySelector(".sheet,.helpcard,.game,.bigpic")) return;
-  if (!state.profile.name && !state.profileAsked) openProfileEditor({welcome:true});
+setTimeout(()=>{ if (document.querySelector(".sheet,.helpcard,.game,.bigpic,.bigmsg")) return;
+  if (!state.profile.name && !state.profileAsked) {
+    const {panel,close}=makeSheet("Welcome to Communara","welcome-start");
+    panel.innerHTML='<div class="phead"><h2>Welcome to Communara</h2></div><p>Choose words and pictures to communicate. You can personalize the board whenever you are ready.</p><div class="welcome-actions"><button class="btn primary" id="welcomeTalk">Start talking</button><button class="btn" id="welcomeProfile">Personalize my board</button></div>';
+    panel.querySelector("#welcomeTalk").onclick=()=>{state.profileAsked=true;state.guideSeen=true;save();close();};
+    panel.querySelector("#welcomeProfile").onclick=()=>{close();openProfileEditor({welcome:true});};
+  }
   else if (!state.guideSeen) openGuide("care", true); }, 700);
 })();

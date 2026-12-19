@@ -1,0 +1,96 @@
+/* Browser regression suite for the 2.2 release candidate. Runs against a complete repo checkout. */
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const BASE = process.argv[2] || 'http://localhost:8765';
+const cases=[];
+async function check(name, fn){ try { await fn(); cases.push('PASS '+name); } catch(e){ cases.push('FAIL '+name+' — '+e.message); } }
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
+  const page=await context.newPage();
+  const errors=[]; page.on('pageerror',e=>errors.push(String(e)));
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem('speakeasy.v1')){
+      localStorage.setItem('speakeasy.v1',JSON.stringify({guideSeen:true,profileAsked:true,modeSet:true,settings:{lock:false,lvl:1,level:'starter',pics:'emoji',speakOnTap:false,debounceMs:300,photos:'photos'},profile:{name:'Regression test'}}));
+      localStorage.setItem('speakeasy.installHide','1');
+    }
+    // A deterministic device-voice simulation: validates the app's selection, requests, and fallback UI,
+    // not audio quality or installed operating-system voices.
+    window.__voiceCalls=[];window.__voiceErrors=false;window.__cancelled=0;
+    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+    Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+      getVoices:()=>[{voiceURI:'remote-en',lang:'en-US',localService:false,name:'Remote English'},{voiceURI:'local-en',lang:'en-US',localService:true,name:'Local English'}],
+      cancel:()=>{window.__cancelled++;},
+      speak:u=>{window.__voiceCalls.push({text:u.text,voice:u.voice?.voiceURI,lang:u.lang});queueMicrotask(()=>window.__voiceErrors?u.onerror?.({error:'audio-hardware'}):u.onstart?.());}
+    }});
+  });
+  await page.goto(BASE+'/index.html');
+  await page.waitForSelector('#board [data-id="core-0"]');
+  const tapIds=ids=>page.evaluate(ids=>ids.forEach(id=>document.querySelector('[data-id="'+id+'"]').click()),ids);
+  const draft=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.msg.main'))?.msg?.map(x=>x.id)||[]);
+  await check('all 84 core words remain available at starter level',async()=>assert.equal(await page.locator('#board [data-id^="core-"]').count(),84));
+  await check('keyboard and Find remain reachable at level 1',async()=>{assert(await page.locator('[data-tab=keyboard]').count());assert(await page.locator('#findBtn').isVisible());});
+  await check('first and rapid distinct word taps are retained; repeated tap suppressed',async()=>{
+    await tapIds(['core-0','core-2','core-12','core-12']);
+    assert.deepEqual(await draft(),['core-0','core-2','core-12']);
+  });
+  await check('message speech is literal by default and prefers local voice',async()=>{
+    await page.click('#speakBtn'); const last=await page.evaluate(()=>window.__voiceCalls.at(-1));
+    assert.equal(last.text.toLowerCase(),'eye want eat'); assert.equal(last.voice,'local-en');
+    await page.click('#stopBtn'); assert(await page.locator('#stopBtn').isDisabled());
+  });
+  await check('show text works independently of speech; modal has focus isolation',async()=>{
+    await page.click('#showBtn'); await page.waitForSelector('.bigmsg[aria-modal=true]');
+    assert.match(await page.locator('.bigmsg p').innerText(),/I want eat/i);
+    assert(await page.evaluate(()=>document.getElementById('app').inert));
+    await page.keyboard.press('Escape'); await page.waitForSelector('.bigmsg',{state:'detached'});
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'showBtn');
+  });
+  await check('menu traps focus and returns it to opener',async()=>{
+    await page.click('#menuBtn');await page.waitForSelector('.sheet[aria-modal=true]');
+    for(let i=0;i<20;i++){await page.keyboard.press('Tab');assert(await page.evaluate(()=>document.querySelector('.sheet').contains(document.activeElement)));}
+    await page.keyboard.press('Escape');await page.waitForSelector('.sheet',{state:'detached'});
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'menuBtn');
+  });
+  await check('quick self-advocacy phrases are available and Speak Now preserves draft',async()=>{
+    await page.locator('[data-tab=phrases]').click();
+    const before=await draft();
+    const speakNow=page.getByRole('button',{name:'Phrases: speak now',exact:true});
+    await speakNow.click(); await page.locator('[data-id=quick-consent]').click();
+    assert.deepEqual(await draft(),before);
+    const last=await page.evaluate(()=>window.__voiceCalls.at(-1));assert.match(last.text,/do not consent/i);
+    const add=page.getByRole('button',{name:'Phrases: add to message',exact:true}); await add.click();
+    await page.waitForTimeout(350); await page.locator('[data-id=quick-wait]').click();
+    assert.equal((await draft()).at(-1),'quick-wait');
+  });
+  await check('failed full speech offers a big, readable message',async()=>{
+    await page.evaluate(()=>window.__voiceErrors=true); await page.click('#speakBtn');
+    await page.waitForSelector('.bigmsg');assert.match(await page.locator('.bigmsg').innerText(),/Voice unavailable/);
+    await page.keyboard.press('Escape'); await page.evaluate(()=>window.__voiceErrors=false);
+  });
+  await check('existing bird photographs are still real, bundled assets',async()=>{
+    await page.locator('[data-tab=birds]').click();
+    const photo=page.locator('[data-id=bird-0] img.photo');
+    await photo.waitFor();await page.waitForFunction(()=>{const i=document.querySelector('[data-id=bird-0] img.photo');return i?.complete && i.naturalWidth>0;});
+    assert.match(await photo.getAttribute('src'),/^photos\/bird-0\.jpg$/);
+  });
+  await check('portrait controls stay inside viewport and remain usable',async()=>{
+    for(const w of [320,390,768,1366]){
+      await page.setViewportSize({width:w,height:w<768?844:900});await page.waitForTimeout(50);
+      const bad=await page.evaluate(()=>['speakBtn','showBtn','stopBtn','delBtn','clrBtn','helpBtn','menuBtn','gearBtn'].filter(id=>{const r=document.getElementById(id).getBoundingClientRect();return r.width===0||r.left<0||r.right>innerWidth+1;}));
+      assert.deepEqual(bad,[],'width '+w+' clipped '+bad.join(', '));
+    }
+  });
+  await check('privacy navigation cannot poison the offline communication shell',async()=>{
+    await page.evaluate(()=>navigator.serviceWorker.ready);
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    await page.goto(BASE+'/privacy.html');assert(!await page.locator('#board').count());
+    await context.setOffline(true);
+    await page.goto(BASE+'/index.html');await page.waitForSelector('#board [data-act]');
+    await page.goto(BASE+'/privacy.html');assert(!await page.locator('#board').count());
+    await context.setOffline(false);
+  });
+  await check('no uncaught page errors',async()=>assert.deepEqual(errors,[]));
+  await context.close(); await browser.close();console.log(cases.join('\n'));
+  process.exit(cases.some(r=>r.startsWith('FAIL'))?1:0);
+})().catch(e=>{console.log(cases.join('\n'));console.error(e);process.exit(1);});
