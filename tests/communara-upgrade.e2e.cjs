@@ -11,12 +11,13 @@ async function check(name, fn){ try { await fn(); cases.push('PASS '+name); } ca
   const errors=[]; page.on('pageerror',e=>errors.push(String(e)));
   await page.addInitScript(()=>{
     if(!localStorage.getItem('speakeasy.v1')){
-      localStorage.setItem('speakeasy.v1',JSON.stringify({guideSeen:true,profileAsked:true,modeSet:true,settings:{lock:false,lvl:1,level:'starter',pics:'emoji',speakOnTap:false,debounceMs:300,photos:'photos'},profile:{name:'Regression test'}}));
+      localStorage.setItem('speakeasy.v1',JSON.stringify({guideSeen:true,profileAsked:true,modeSet:true,settings:{lock:false,lvl:1,level:'starter',pics:'emoji',speakOnTap:false,debounceMs:300,photos:'photos'},profile:{name:'Regression test'},help:{shareLoc:true,contacts:[{name:'Test contact',phone:'202-555-0101'}]}}));
       localStorage.setItem('speakeasy.installHide','1');
     }
     // A deterministic device-voice simulation: validates the app's selection, requests, and fallback UI,
     // not audio quality or installed operating-system voices.
-    window.__voiceCalls=[];window.__voiceErrors=false;window.__cancelled=0;
+    window.__voiceCalls=[];window.__voiceErrors=false;window.__cancelled=0;window.__geoRequests=0;
+    Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(ok,fail)=>{window.__geoRequests++;fail({code:1});}}});
     window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
     Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
       getVoices:()=>[{voiceURI:'remote-en',lang:'en-US',localService:false,name:'Remote English'},{voiceURI:'local-en',lang:'en-US',localService:true,name:'Local English'}],
@@ -73,6 +74,25 @@ async function check(name, fn){ try { await fn(); cases.push('PASS '+name); } ca
     const photo=page.locator('[data-id=bird-0] img.photo');
     await photo.waitFor();await page.waitForFunction(()=>{const i=document.querySelector('[data-id=bird-0] img.photo');return i?.complete && i.naturalWidth>0;});
     assert.match(await photo.getAttribute('src'),/^photos\/bird-0\.jpg$/);
+  });
+  await check('photo style choice switches between existing photographs and drawings',async()=>{
+    await page.click('#gearBtn'); await page.locator('#p-photos').selectOption('off'); await page.click('#sClose');
+    assert.equal(await page.locator('[data-id=bird-0] img.photo').count(),0);
+    await page.click('#gearBtn'); await page.locator('#p-photos').selectOption('photos'); await page.click('#sClose');
+    await page.waitForFunction(()=>document.querySelector('[data-id=bird-0] img.photo')?.naturalWidth>0);
+  });
+  await check('Help opens without requesting location; optional location lookup is explicit',async()=>{
+    await page.click('#helpBtn');await page.waitForSelector('.helpcard[aria-modal=true]');
+    assert.equal(await page.evaluate(()=>window.__geoRequests),0);
+    await page.click('#hcAddLoc');assert.equal(await page.evaluate(()=>window.__geoRequests),1);
+    assert.match(await page.locator('#hcLoc').innerText(),/Location unavailable/);
+    await page.click('#hcClose');
+  });
+  await check('84-word board survives reload and explicit picture style remains selected',async()=>{
+    await page.click('#gearBtn');await page.locator('[data-lvl="4"]').click();await page.click('#sClose');
+    await page.reload();await page.waitForSelector('#board .grid.fill.dense2');
+    const cfg=await page.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.v1')).settings);
+    assert.equal(cfg.level,'84');assert.equal(cfg.pics,'emoji');
   });
   await check('portrait controls stay inside viewport and remain usable',async()=>{
     for(const w of [320,390,768,1366]){

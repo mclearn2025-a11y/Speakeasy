@@ -18,8 +18,8 @@ Base: Communara 2.1.2, commit ac2c56dd5d6353fcaffb227ad4ac795ede05f20d. This is 
 ## Verification
 
 - Syntax checked for app, worker, and new test.
-- Local test suite: 24 backup tests + 2 new offline worker regression tests passed.
-- Local browser binary unavailable in the build environment. A complete-checkout browser suite runs on the public repository's standard Linux GitHub-hosted runner. The simulated speech engine verifies requested voice and error paths, not actual audio quality; the real photographs are loaded from the repository in browser tests.
+- Local test suite: 24 backup tests + 2 new offline worker regression tests + 1 release-version test passed.
+- The initial GitHub browser suite passed 12/12 new regressions, but existing ZIP download timed out. The cause was an invalid release-candidate version string incompatible with the existing ZIP manifest schema. The version has been corrected to 2.2.0-rc.1 and tested against the manifest version format. A complete-checkout browser suite runs on the public repository's standard Linux GitHub-hosted runner. The simulated speech engine verifies requested voice and error paths, not actual audio quality; the real photographs are loaded from the repository in browser tests.
 - Browser suite covers 84 starter-accessible core words, tap debounce, level 1 keyboard/Find, literal voice request, Stop, visual fallback, modal/tab focus, phrase modes, real bundled photo, screen widths, offline navigation, and existing backup/restore.
 - Release gate: review passing browser runs; run manual iPhone/iPad, Android, Chromebook/desktop, switch/eye-gaze, screen-reader, native audio, offline media, and backup/restore checks with real devices and representative users. Confirm all photos/symbols/credits, Spanish language UI, existing profile migration and native builds. Do not represent RC1 as A+ or clinically verified until those checks are complete.
 
@@ -29,3 +29,9 @@ Base: Communara 2.1.2, commit ac2c56dd5d6353fcaffb227ad4ac795ede05f20d. This is 
 - Device-specific voice selection and error/latency testing; native Stop support and notification when speaking completes.
 - Further graphics and photo-chooser discoverability, optional body/pain communication board with user testing, and detailed accessibility validation.
 - No production replacement until release gate is met and approved.
+
+### Follow-up fixes
+- Direct Pictures menu and one settings section for the existing photo/drawing and symbol choices. Retains an explicitly selected style instead of migrating it to 3D.
+- Fixed the existing 84-word normalization error on reload.
+- Optional Help-card location lookup now requires a separate user action rather than happening on open. Both standalone and in-app privacy notices reflect that choice.
+- The guide and Settings no longer imply physical tap locations never shift with layout changes. Offline FAQ distinguishes cached media and downloaded voices.

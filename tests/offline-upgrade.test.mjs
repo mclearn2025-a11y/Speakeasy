@@ -37,3 +37,12 @@ test('offline worker: activation keeps unrelated origin caches and all media cac
   assert.deepEqual(h.deleted,['speakeasy-v2.1.2-core']);
   assert(h.stores.has('unrelated-cache'));assert(h.stores.has('speakeasy-media-3'));
 });
+
+test('release version is valid SemVer for ZIP backup manifests and matches package/worker',async()=>{
+  const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
+  const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
+  const version=app.match(/const APP_VER = "Communara ([^"]+)"/)[1];
+  assert.match(version,/^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$/);
+  assert.equal(version,pkg.version);
+  assert(source.includes('speakeasy-v'+version));
+});
