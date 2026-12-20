@@ -3,12 +3,12 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Communara">
+<meta name="apple-mobile-web-app-title" content="SayEveryWay">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="Communara: a talking word board for nonspeaking autistic kids and adults, by McLearn Media.">
-<title>Communara</title>
+<meta name="description" content="SayEveryWay helps people communicate using photos, symbols, words and device voices. By Mclearn Media LLC.">
+
 <meta charset=utf8><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
-/* Communara 2.2: calm, modern chrome, stable board geometry, preserved Fitzgerald tile colors. */
+/* SayEveryWay 2.2: calm, modern chrome, stable board geometry, preserved Fitzgerald tile colors. */
 :root{--bg:#F7F6F2;--bg2:#E5EAE5;--card:#FFFFFF;--ink:#202A2A;--muted:#52615F;--line:#AABBB6;--brand:#17695F;--brand2:#368B7F;--soft:#E4EFEB;--on-brand:#FFFFFF;--scrim:rgba(16,36,33,.65)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151F20;--bg2:#202C2D;--card:#243334;--ink:#F2F7F5;--muted:#B5CCC8;--line:#526C68;--brand:#8BD5C6;--brand2:#62B4A4;--soft:#2C4140;--on-brand:#102420;--scrim:rgba(0,0,0,.72)}}
 :root[data-theme="dark"]{--bg:#151F20;--bg2:#202C2D;--card:#243334;--ink:#F2F7F5;--muted:#B5CCC8;--line:#526C68;--brand:#8BD5C6;--brand2:#62B4A4;--soft:#2C4140;--on-brand:#102420;--scrim:rgba(0,0,0,.72)}
@@ -47,7 +47,7 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
 </style></head><body>
-<title>Communara</title>
+<title>SayEveryWay</title>
 <meta name="theme-color" content="#17695F">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
@@ -579,7 +579,7 @@ html[lang="es"] .tile .lbl{hyphens:auto;-webkit-hyphens:auto}
   .grid.fill .tile .lbl{text-align:left}
 }
 
-/* Communara 2.2: calm, modern chrome, stable board geometry, preserved Fitzgerald tile colors. */
+/* SayEveryWay 2.2: calm, modern chrome, stable board geometry, preserved Fitzgerald tile colors. */
 :root{--bg:#F7F6F2;--bg2:#E5EAE5;--card:#FFFFFF;--ink:#202A2A;--muted:#52615F;--line:#AABBB6;--brand:#17695F;--brand2:#368B7F;--soft:#E4EFEB;--on-brand:#FFFFFF;--scrim:rgba(16,36,33,.65)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151F20;--bg2:#202C2D;--card:#243334;--ink:#F2F7F5;--muted:#B5CCC8;--line:#526C68;--brand:#8BD5C6;--brand2:#62B4A4;--soft:#2C4140;--on-brand:#102420;--scrim:rgba(0,0,0,.72)}}
 :root[data-theme="dark"]{--bg:#151F20;--bg2:#202C2D;--card:#243334;--ink:#F2F7F5;--muted:#B5CCC8;--line:#526C68;--brand:#8BD5C6;--brand2:#62B4A4;--soft:#2C4140;--on-brand:#102420;--scrim:rgba(0,0,0,.72)}
@@ -617,11 +617,16 @@ html[lang="es"] .tile .lbl{hyphens:auto;-webkit-hyphens:auto}
 @media(orientation:landscape) and (max-height:500px){#app{gap:3px}.strip{flex-wrap:nowrap}.strip .msg{flex:1 1 auto;min-height:30px}.strip .sbtn{flex:none;min-height:38px}.speech-status{height:1.3em}.ibtn,.tab{min-height:34px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
+/* Preview branding, keeping the large touch controls in their existing positions. */
+.brand{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-ui);font-weight:800;white-space:nowrap}
+.brand img{border-radius:8px;flex:none}
+@media(max-width:600px) and (orientation:portrait){.top{flex-wrap:wrap}.top .brand{display:flex;flex:1 0 100%;font-size:19px;padding:0 2px;line-height:30px}.top .brand img{width:26px;height:26px}.top .who{max-width:calc(100% - 50px)}}
+@media(orientation:landscape) and (max-height:500px){.top .brand{display:none}}
 </style>
 
 <div id="app">
   <div class="top">
-    <span class="brand">Communara</span>
+    <span class="brand"><img src="icons/icon-192.png" alt="" width="30" height="30">SayEveryWay</span>
     <button class="who" id="whoBtn" aria-label="Who's talking. Tap to switch."><span class="av" id="whoAv" aria-hidden="true">🙂</span><span class="nm" id="whoNm"></span><span class="lv" id="whoLv">L2</span></button>
     <span class="spacer"></span>
     <button class="ibtn help" id="helpBtn" aria-label="Help card"><span aria-hidden="true">🆘</span><span class="txt">Help</span></button>

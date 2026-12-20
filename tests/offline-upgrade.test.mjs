@@ -41,8 +41,33 @@ test('offline worker: activation keeps unrelated origin caches and all media cac
 test('release version is valid SemVer for ZIP backup manifests and matches package/worker',async()=>{
   const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
   const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
-  const version=app.match(/const APP_VER = "Communara ([^"]+)"/)[1];
+  const version=app.match(/const APP_VER = "SayEveryWay ([^"]+)"/)[1];
   assert.match(version,/^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$/);
   assert.equal(version,pkg.version);
   assert(source.includes('speakeasy-v'+version));
+});
+
+test('brand is changed without changing origin, legacy profile key, or backup format',async()=>{
+  const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
+  const manifest=JSON.parse(await readFile(new URL('../manifest.webmanifest',import.meta.url),'utf8'));
+  const backup=await readFile(new URL('../zipbackup.js',import.meta.url),'utf8');
+  assert.equal(manifest.name,'SayEveryWay');
+  assert.equal(manifest.id,'./');
+  assert.match(app,/const APP_URL = "https:\/\/communara\.mclearn2025\.workers\.dev"/);
+  assert.match(app,/const LS = "speakeasy\.v1"/);
+  assert.match(backup,/app: "Speakeasy"/);
+  assert.match(app,/sayeveryway-backup-/);
+});
+test('all manifest icons, offline shell assets and original photo paths exist',async()=>{
+  const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
+  const manifest=JSON.parse(await readFile(new URL('../manifest.webmanifest',import.meta.url),'utf8'));
+  const photos=JSON.parse(app.match(/const BUNDLED = (\{.*?\});/)[1]);
+  assert.equal(new Set(Object.values(photos).map(x=>x.f)).size,419);
+  for(const x of Object.values(photos)){
+    const bytes=await readFile(new URL('../photos/'+x.f,import.meta.url));
+    assert.equal(bytes[0],0xff); assert.equal(bytes[1],0xd8);
+  }
+  for(const i of manifest.icons) assert((await readFile(new URL('../'+i.src,import.meta.url))).length>0);
+  const shell=JSON.parse(source.match(/const SHELL = (\[[\s\S]*?\]);/)[1]);
+  for(const file of shell) if(file!=='./') assert((await readFile(new URL('../'+file,import.meta.url))).length>0);
 });

@@ -1,19 +1,38 @@
 {
-  "name": "Communara",
-  "short_name": "Communara",
-  "description": "A talking word board for nonspeaking autistic kids and adults. By McLearn Media.",
+  "name": "SayEveryWay",
+  "short_name": "SayEveryWay",
+  "description": "An AAC communication tool with photos, symbols, text and device voices for people who need support communicating. By Mclearn Media LLC.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#FAF1E5",
-  "theme_color": "#8A3A1A",
+  "background_color": "#F7F6F2",
+  "theme_color": "#17695F",
   "lang": "en",
-  "categories": ["education", "medical", "utilities"],
+  "categories": [
+    "education",
+    "medical",
+    "utilities"
+  ],
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
