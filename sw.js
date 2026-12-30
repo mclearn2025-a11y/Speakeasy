@@ -2,9 +2,9 @@
    The app must keep talking with no internet, so the page and its icons are stored on install.
    Page: versioned, cached app shell; other pages retain their own cache entries.
    Fonts and bird photos: stored as they're used, so they keep working offline. */
-const VERSION = "speakeasy-v2.2.0-rc.3";
+const VERSION = "speakeasy-v2.2.0-rc.4";
 const CORE = VERSION + "-core", RUNTIME = VERSION + "-runtime";
-const SHELL = ["./", "index.html", "zipbackup.js", "words-data.js", "app.js", "privacy.html", "terms.html", "support.html", "privacy-es.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/icon-maskable-512.png",
+const SHELL = ["./", "index.html", "zipbackup.js", "words-data.js", "app.js", "privacy.html", "terms.html", "support.html", "institutions.html", "privacy-es.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/icon-maskable-512.png",
   "fonts/fonts.css", "fonts/atkinson-400.woff", "fonts/atkinson-700.woff", "fonts/hanken-var.woff", "fonts/fraunces-600.woff"];
 // pictures and topic photos live in their own store, so app updates don't download them again.
 // Change MEDIA only when the picture or photo files themselves change.

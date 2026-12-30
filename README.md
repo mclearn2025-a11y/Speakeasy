@@ -1,13 +1,21 @@
-# Communara (formerly Speakeasy)
+# SayEveryWay (formerly Communara / Speakeasy)
+
+**Current web release candidate: 2.2.0-rc.4.** The live Communara origin may still serve an older production version. Do not confuse a preview with a production release.
+
+- [Institutional evaluation guide](institutions.html): product overview, pilot worksheet, privacy, accessibility and procurement readiness.
+- [Institutional audit and release gates](docs/INSTITUTIONAL-READINESS.md).
+- Target: deploy an isolated version to the existing Communara Worker only after CI; preserve existing profile origin, local keys, backups and asset licenses.
+- Cached media and a compatible downloaded speech voice are prerequisites for offline use. Real-device and independent accessibility testing remain release gates.
+
+Historical project notes follow.
 
 — installable app (v1.9)
 
-**Live app:** https://speakeasy.mclearn2025.workers.dev (Cloudflare, updates automatically from this repository)
+**Public app:** https://communara.mclearn2025.workers.dev (Cloudflare; releases require verification and promotion)
 McLearn Media LLC · Brandon, MS
 
 This folder is the full Speakeasy app. Put it on any web address and it becomes a real app:
-it installs to the home screen on iPhone, iPad, Android, Windows, Mac and Chromebook, and it
-keeps talking with no internet.
+it can be installed on supported browsers, subject to platform capabilities. Speech offline requires a compatible downloaded voice.
 
 ## New in 2.0.0-rc.3
 

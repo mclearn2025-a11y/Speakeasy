@@ -134,7 +134,7 @@ const results = []; const ok = (name, cond, extra='') => { results.push((cond?'P
   ok('unfinished message kept after reload', before.length > 0 && afterReload === before, JSON.stringify([before, afterReload]));
   await page.click('#clrBtn'); await page.waitForTimeout(200);
   ok('clear empties the message', !(await page.evaluate(() => document.querySelectorAll('#msg .chip').length)));
-  await page.click('.undoclr'); await page.waitForTimeout(200);
+  await page.waitForSelector('#delBtn[aria-label="Undo clear"]'); await page.click('#delBtn'); await page.waitForTimeout(200);
   ok('undo clear brings it back', (await page.evaluate(() => document.getElementById('msg').innerText.trim())) === before);
   const msgKeys = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('speakeasy.msg.')));
   ok('message is stored on its own, outside backups', msgKeys.length >= 1, msgKeys.join(','));

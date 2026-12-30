@@ -2,7 +2,7 @@ import { cp, mkdir, readdir, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const dst = resolve(root, 'dist');
-const files = ['index.html','app.js','words-data.js','zipbackup.js','sw.js','manifest.webmanifest','privacy.html','privacy-es.html','terms.html','support.html','_headers'];
+const files = ['index.html','app.js','words-data.js','zipbackup.js','sw.js','manifest.webmanifest','privacy.html','privacy-es.html','terms.html','support.html','institutions.html','_headers'];
 const dirs = ['fonts','icons','photos','symbols'];
 await mkdir(dst,{recursive:true});
 const allowed=new Set([...files,...dirs]);

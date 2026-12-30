@@ -1508,13 +1508,22 @@ function renderStrip(){
   const box = $("msg"); box.replaceChildren(); box.dataset.fit = "0";
   if (msg.length || typing) lastCleared = null;
   saveMsg();
+  const text = [...msg.map(w=>w.label),typing].filter(Boolean).join(" ");
+  const canUndo = !text && lastCleared && Date.now() - lastCleared.t < 15000;
+  const back = $("delBtn");
+  const backLabel = canUndo ? (LANG==="es" ? "Deshacer borrado" : "Undo clear") : T("Delete last word");
+  back.setAttribute("aria-label", backLabel);
+  back.querySelector(".txt").textContent = canUndo ? (LANG==="es" ? "Deshacer" : "Undo") : T("Back");
+  const prompt = LANG==="es" ? "Mensaje. Pulsa para hablar." : "Message. Tap to speak it.";
+  box.setAttribute("aria-label", text ? prompt+" "+text : prompt);
+  const announcement = $("messageAnnouncement");
+  const spoken = text || (LANG==="es" ? "Mensaje vacío" : "Message empty");
+  if (announcement.textContent!==spoken) announcement.textContent=spoken;
   if (!msg.length && !typing){
     box.append(el("span","ph", T(m()==="k" ? "Tap words to talk" : "Tap words or type to build a message")));
-    if (lastCleared && Date.now() - lastCleared.t < 15000){
-      const u = el("button","chipbtn undoclr", "↩ " + T("Undo clear")); u.type = "button";
-      u.onclick = e => { e.stopPropagation(); msg = lastCleared.msg; typing = lastCleared.typing; lastCleared = null; renderStrip(); refreshPred(); };
-      box.append(u);
-    }
+    // Back stays in its familiar position and becomes Undo; no nested interactive control.
+    if (canUndo) box.append(el("span","ph",LANG==="es" ? "Usa Deshacer para recuperar el mensaje" : "Use Undo to restore the message"));
+    $("formBtn").disabled = true;
     return;
   }
   for (const w of msg){
@@ -1532,18 +1541,32 @@ function renderStrip(){
 
 function renderTabs(){
   const box = $("tabs"); box.replaceChildren();
-  for (const t of tabsFor()){
+  const available = tabsFor();
+  if (!available.includes(tab) && available.length) tab = available[0];
+  for (const t of available){
     const meta = tabMeta(t);
     const b = el("button","tab"); b.setAttribute("role","tab"); b.setAttribute("aria-selected", t===tab);
+    b.id = "group-tab-"+t; b.setAttribute("aria-controls","board"); b.tabIndex = t===tab ? 0 : -1;
     b.dataset.tab = t;
     if (!S.wordsOnly) b.append(el("span",null,meta.sym));
     b.append(el("span",null,meta.name));
     b.onclick = () => {
       if (t==="groups" && tab==="groups" && sub){ sub=null; renderBoard(); restartScan(); return; }
-      if (tab!==t){ tab=t; if (t==="groups") sub=null; renderTabs(); renderBoard(); restartScan(); }
+      if (tab!==t){ const restoreFocus=document.activeElement===b; tab=t; if (t==="groups") sub=null; renderTabs(); renderBoard(); restartScan();
+        if (restoreFocus) document.getElementById("group-tab-"+t)?.focus({preventScroll:true}); }
+    };
+    b.onkeydown = e => {
+      if (!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+      e.preventDefault(); const i=available.indexOf(t);
+      const next=e.key==="Home"?available[0]:e.key==="End"?available.at(-1):available[(i+(e.key==="ArrowRight"?1:-1)+available.length)%available.length];
+      document.getElementById("group-tab-"+next)?.click();
+      document.getElementById("group-tab-"+next)?.focus();
     };
     box.append(b);
   }
+  const board=$("board");
+  if(available.length){board.setAttribute("aria-labelledby","group-tab-"+tab);board.removeAttribute("aria-label");}
+  else{board.removeAttribute("aria-labelledby");board.setAttribute("aria-label",LANG==="es"?"Tablero de palabras":"Word board");}
 }
 
 function tileFor(it){
@@ -2692,6 +2715,7 @@ function guarded(btn, action0){
   const cancel = tell => { if (t && t!=="done"){ clearTimeout(t); t=null; btn.classList.remove("holding"); if (tell) toast("Caregivers: hold for 2 seconds to open this."); } };
   btn.addEventListener("pointerup", ()=>cancel(true));
   btn.addEventListener("pointerleave", ()=>cancel(false));
+  btn.addEventListener("pointercancel", ()=>cancel(false));
   btn.addEventListener("click", e=>{ if (!S.lock || e.detail===0) action(); t = null; });
 }
 document.addEventListener("keydown", e=>{ if (e.key==="Escape"){ const s=[...document.querySelectorAll(".sheet")].pop(); if (s){ s.remove(); restartScan(); } } });
@@ -2700,7 +2724,7 @@ document.addEventListener("keydown", e=>{ if (e.key==="Escape"){ const s=[...doc
 /* v1.16: trial feedback. Families answer a few questions and send them by email or text from their own phone.
    Nothing is sent by SayEveryWay itself. To remove this section later, set FEEDBACK_ON to false. */
 const FEEDBACK_ON = true;
-const APP_VER = "SayEveryWay 2.2.0-rc.3";   // keep in step with VERSION in sw.js
+const APP_VER = "SayEveryWay 2.2.0-rc.4";   // keep in step with VERSION in sw.js
 const FEEDBACK_EMAIL = "Mclearn2025@gmail.com", FEEDBACK_PHONE = "6018089559";
 const FB_RATE = [
   ["setup","How easy was it to set up?"],
@@ -2838,6 +2862,16 @@ function openMenu(){
     ["guide-faq","❓","Questions","Type a question, get an answer"]
   ]);
   group("Help", [["help","🆘","Help card","Shows and says who to call","sos"]]);
+  // Public, read-only institutional information. No profile data or identity is passed.
+  if (!window.Capacitor?.isNativePlatform?.()){
+    const sec=el("div","sec");
+    sec.append(el("h3",null,LANG==="es"?"Escuelas y organizaciones":"Schools and organizations"));
+    const link=el("a","mtile"); link.href=LANG==="es"?"institutions.html#es":"institutions.html";
+    link.style.textDecoration="none"; link.append(el("span","mi","🏫"));
+    const label=el("span","mt",LANG==="es"?"Pilotos y accesibilidad":"Pilots and accessibility");
+    label.append(el("small",null,LANG==="es"?"Guía de evaluación y privacidad":"Evaluation guide, privacy and purchasing"));
+    link.append(label); sec.append(link); panel.append(sec);
+  }
   if (needsBackup()) group("Keep their words safe", [["backupnow","💾","Save this week's backup",state.lastBackup?"Last one "+fmtDay(state.lastBackup)+". It takes a few seconds.":"No backup yet. It takes a few seconds."]], {care:true});
   if (FEEDBACK_ON) group("Help make SayEveryWay better", [["feedback","💬","Tell us what you think","A few quick questions, about 3 minutes"]], {care:true});
   group("Caregivers 🔒", [

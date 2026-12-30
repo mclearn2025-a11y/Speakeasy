@@ -53,6 +53,37 @@ async function check(name, fn){ try { await fn(); cases.push('PASS '+name); } ca
     await page.keyboard.press('Escape');await page.waitForSelector('.sheet',{state:'detached'});
     assert.equal(await page.evaluate(()=>document.activeElement.id),'menuBtn');
   });
+  await check('keyboard tabs retain focus and board labels',async()=>{
+    await page.locator('[data-tab=core]').focus();
+    await page.keyboard.press('ArrowRight');
+    const focus=await page.evaluate(()=>document.activeElement.getAttribute('data-tab'));
+    assert.notEqual(focus,'core'); assert(focus);
+    assert.equal(await page.locator('#board').getAttribute('aria-labelledby'),'group-tab-'+focus);
+    await page.keyboard.press('Home');
+    assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('data-tab')),'core');
+  });
+  await check('message announcement and undo preserve literal draft',async()=>{
+    const before=await draft();
+    assert.match(await page.locator('#messageAnnouncement').textContent(),/I want eat/i);
+    await page.click('#clrBtn');
+    assert.equal(await page.locator('#delBtn').getAttribute('aria-label'),'Undo clear');
+    assert.equal(await page.locator('#msg button').count(),0);
+    await page.click('#delBtn'); assert.deepEqual(await draft(),before);
+  });
+  await check('institutional guide is accessible from menu with no data entry',async()=>{
+    await page.click('#menuBtn');
+    const link=page.locator('.sheet a[href="institutions.html"]');assert(await link.isVisible());
+    await link.click();await page.waitForURL('**/institutions.html');
+    assert.match(await page.title(),/Schools/);
+    assert.equal(await page.locator('form').count(),0);
+    assert(await page.locator('#pilot').count());
+    for (const w of [320,390,768,1366]){
+      await page.setViewportSize({width:w,height:900});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflow at '+w);
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(BASE+'/index.html');await page.waitForSelector('#board [data-id="core-0"]');
+  });
   await check('quick self-advocacy phrases are available and Speak Now preserves draft',async()=>{
     await page.locator('[data-tab=phrases]').click();
     const before=await draft();
