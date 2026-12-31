@@ -1,10 +1,24 @@
-# Cloudflare Pages settings for Speakeasy
+# Cloudflare static asset response headers for SayEveryWay
 # Always check for a new version of the app shell, so updates reach families right away.
 /
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
 /privacy.html
+  Cache-Control: no-cache
+/privacy-es.html
+  Cache-Control: no-cache
+/terms.html
+  Cache-Control: no-cache
+/support.html
+  Cache-Control: no-cache
+/institutions.html
+  Cache-Control: no-cache
+/app.js
+  Cache-Control: no-cache
+/zipbackup.js
+  Cache-Control: no-cache
+/words-data.js
   Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache
@@ -25,3 +39,4 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(self)
+  X-Frame-Options: SAMEORIGIN

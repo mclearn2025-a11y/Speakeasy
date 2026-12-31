@@ -53,6 +53,37 @@ async function check(name, fn){ try { await fn(); cases.push('PASS '+name); } ca
     await page.keyboard.press('Escape');await page.waitForSelector('.sheet',{state:'detached'});
     assert.equal(await page.evaluate(()=>document.activeElement.id),'menuBtn');
   });
+  await check('keyboard tabs retain focus and board labels',async()=>{
+    await page.locator('[data-tab=core]').focus();
+    await page.keyboard.press('ArrowRight');
+    const focus=await page.evaluate(()=>document.activeElement.getAttribute('data-tab'));
+    assert.notEqual(focus,'core'); assert(focus);
+    assert.equal(await page.locator('#board').getAttribute('aria-labelledby'),'group-tab-'+focus);
+    await page.keyboard.press('Home');
+    assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('data-tab')),'core');
+  });
+  await check('message announcement and undo preserve literal draft',async()=>{
+    const before=await draft();
+    assert.match(await page.locator('#messageAnnouncement').textContent(),/I want eat/i);
+    await page.click('#clrBtn');
+    assert.equal(await page.locator('#delBtn').getAttribute('aria-label'),'Undo clear');
+    assert.equal(await page.locator('#msg button').count(),0);
+    await page.click('#delBtn'); assert.deepEqual(await draft(),before);
+  });
+  await check('institutional guide is accessible from menu with no data entry',async()=>{
+    await page.click('#menuBtn');
+    const link=page.locator('.sheet a[href="institutions.html"]');assert(await link.isVisible());
+    await link.click();await page.waitForURL('**/institutions.html');
+    assert.match(await page.title(),/Schools/);
+    assert.equal(await page.locator('form').count(),0);
+    assert(await page.locator('#pilot').count());
+    for (const w of [320,390,768,1366]){
+      await page.setViewportSize({width:w,height:900});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflow at '+w);
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(BASE+'/index.html');await page.waitForSelector('#board [data-id="core-0"]');
+  });
   await check('quick self-advocacy phrases are available and Speak Now preserves draft',async()=>{
     await page.locator('[data-tab=phrases]').click();
     const before=await draft();
@@ -109,6 +140,49 @@ async function check(name, fn){ try { await fn(); cases.push('PASS '+name); } ca
     await page.goto(BASE+'/index.html');await page.waitForSelector('#board [data-act]');
     await page.goto(BASE+'/privacy.html');assert(!await page.locator('#board').count());
     await context.setOffline(false);
+  });
+  await check('fresh visitor can start communicating without identity or setup',async()=>{
+    const c=await browser.newContext({viewport:{width:320,height:800}});try{
+      const p=await c.newPage();await p.goto(BASE+'/index.html');await p.waitForSelector('#welcomeTalk');
+      await p.click('#welcomeTalk');await p.waitForSelector('.welcome-start',{state:'detached'});
+      assert.equal(await p.locator('#board [data-id^="core-"]').count(),84);
+      const st=await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.v1')));
+      assert.equal(st.profile.name,'');assert.equal(st.profileAsked,true);assert.equal(st.guideSeen,true);
+      await p.locator('#board [data-id="core-0"]').click();
+      assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.msg.main')).msg[0].id),'core-0');
+    }finally{await c.close();}
+  });
+  await check('guided setup in Spanish respects adult context and optional name; all words remain available',async()=>{
+    const c=await browser.newContext({viewport:{width:320,height:800}});try{
+      const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
+      await p.goto(BASE+'/index.html');await p.click('#welcomeProfile');
+      const fits=async()=>assert(await p.evaluate(()=>{const el=document.querySelector('.guided-setup'),next=document.querySelector('#setup-next').getBoundingClientRect();return el.scrollWidth<=el.clientWidth+1 && next.top>=0 && next.bottom<=innerHeight+1 && next.width>=44 && next.height>=44;}),"navigation must remain visible and large enough");
+      await fits();await p.locator('[name=setup-lang][value=es]').check();await p.locator('[name=setup-age][value=adult]').check();
+      await p.click('#setup-next');await p.getByRole('heading',{name:'Palabras e imágenes'}).waitFor();
+      await fits();await p.locator('[name=setup-level][value="1"]').check();assert(await p.locator('[name=setup-style][value=symbols]').isChecked());
+      await p.click('#setup-next');await p.locator('[data-setup-check=contrast]').check();await p.locator('[data-setup-check=text]').check();await fits();
+      await p.click('#setup-next');await p.getByRole('heading',{name:'Revisar y empezar'}).waitFor();assert.equal(await p.locator('#setup-name').inputValue(),'');await fits();
+      await p.click('#setup-next');await p.waitForSelector('.guided-setup',{state:'detached'});
+      const st=await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.v1')));
+      assert.equal(st.profile.name,'');assert.equal(st.profile.age,'adult');assert.equal(st.settings.mode,'a');assert.equal(st.settings.lang,'es');assert.equal(st.settings.lvl,1);
+      assert.equal(st.settings.pics,'symbols');assert.equal(st.settings.contrast,true);assert.equal(st.settings.showText,true);assert.equal(await p.locator('#board [data-id^="core-"]').count(),84);
+      await p.locator('[data-tab=phrases]').click();assert.match(await p.locator('[data-id=quick-next-step]').innerText(),/siguiente paso/i);
+      await p.reload();await p.waitForSelector('#board [data-id=core-0]');await p.waitForTimeout(850);assert.equal(await p.locator('.welcome-start,.guided-setup').count(),0);assert.deepEqual(errs,[]);
+    }finally{await c.close();}
+  });
+  await check('guided setup cancellation leaves existing settings and person list unchanged',async()=>{
+    const c=await browser.newContext({viewport:{width:390,height:844}});try{
+      const p=await c.newPage();await p.addInitScript(()=>{if(!localStorage.getItem('speakeasy.v1'))localStorage.setItem('speakeasy.v1',JSON.stringify({profileAsked:true,guideSeen:true,profile:{name:'Existing'},settings:{lock:false,lvl:4,board:'84',level:'84',pics:'emoji',scale:1.5,contrast:true}}));});
+      await p.goto(BASE+'/index.html');await p.setViewportSize({width:1000,height:700});await p.click('#whoBtn');await p.click('#pSetup');await p.locator('[name=setup-lang][value=es]').check();await p.mouse.click(10,10);assert(await p.locator('.guided-setup').isVisible());await p.keyboard.press('Escape');
+      await p.waitForSelector('.guided-setup',{state:'detached'});const st=await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.v1')));
+      assert.equal(st.profile.name,'Existing');assert.equal(st.settings.pics,'emoji');assert.equal(st.settings.lvl,4);assert.equal(st.settings.contrast,true);
+      const reg=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.people')));
+      const before=await reg();await p.click('#whoBtn');await p.click('#pAdd');await p.click('#setup-cancel');await p.waitForSelector('.guided-setup',{state:'detached'});assert.deepEqual(await reg(),before);
+      await p.click('#whoBtn');await p.click('#pAdd');await p.click('#setup-skip');await p.locator('#setup-name').fill('New person');await p.click('#setup-next');await p.waitForSelector('.guided-setup',{state:'detached'});
+      const after=await reg();assert.equal(after.list.length,before.list.length+1);assert.notEqual(after.active,before.active);
+      assert.equal(after.list.find(x=>x.id===after.active).name,'New person');
+      assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.v1')).profile.name),'Existing');
+    }finally{await c.close();}
   });
   await check('no uncaught page errors',async()=>assert.deepEqual(errors,[]));
   await context.close(); await browser.close();console.log(cases.join('\n'));

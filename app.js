@@ -505,6 +505,8 @@ Object.assign(I18N.es.ui, {
   "Phrases: add to message":"Frases: añadir al mensaje","Phrases: speak now":"Frases: hablar ahora",
   "Speak a phrase without changing your message.":"Diga una frase sin cambiar su mensaje.",
   "Quick communication":"Comunicación rápida","Everyday phrases":"Frases cotidianas",
+  "My board":"Mi tablero","Guided setup":"Configuración guiada","Step-by-step board choices":"Opciones del tablero paso a paso","All profile options":"Todas las opciones del perfil","Name (optional)":"Nombre (opcional)","Name or nickname (optional)":"Nombre o apodo (opcional)","Start talking now":"Empezar a comunicarme",
+  "Please speak to me directly.":"Por favor, hábleme directamente.","Please show me the next step.":"Por favor, muéstreme el siguiente paso.","Please write or show the instructions.":"Por favor, escriba o muestre las instrucciones.","I have a question.":"Tengo una pregunta.","I need more time.":"Necesito más tiempo.","I need a quieter place.":"Necesito un lugar más tranquilo.","I need a different way to do this.":"Necesito otra manera de hacer esto.","Please ask before touching me.":"Por favor, pregunte antes de tocarme.","I need an accessible entrance.":"Necesito una entrada accesible.","I want to join the conversation.":"Quiero participar en la conversación.","Please explain that another way.":"Por favor, explíquelo de otra manera.","I would like to speak in private.":"Me gustaría hablar en privado.",
   "Please stop.":"Por favor, pare.","I need some space.":"Necesito espacio.","Please wait for my answer.":"Por favor, espere mi respuesta.",
   "I don't understand.":"No entiendo.","I need a break.":"Necesito un descanso.","I feel unsafe.":"No me siento a salvo.",
   "I am in pain.":"Me duele.","Please find someone I trust.":"Por favor, busque a alguien de mi confianza.",
@@ -1422,7 +1424,13 @@ const QUICK_PHRASES = [
   ["wait","Please wait for my answer.","⏳"],["understand","I don't understand.","❓"],
   ["break","I need a break.","⏸️"],["unsafe","I feel unsafe.","🆘"],
   ["pain","I am in pain.","⚕️"],["trust","Please find someone I trust.","🤝"],
-  ["communicate","I need help communicating.","💬"],["consent","I do not consent.","✋"]
+  ["communicate","I need help communicating.","💬"],["consent","I do not consent.","✋"],
+  ["direct","Please speak to me directly.","💬"],["next-step","Please show me the next step.","➡️"],
+  ["written","Please write or show the instructions.","📝"],["question","I have a question.","❓"],
+  ["more-time","I need more time.","⏳"],["quiet","I need a quieter place.","🔇"],
+  ["different","I need a different way to do this.","🔄"],["ask-touch","Please ask before touching me.","✋"],
+  ["access","I need an accessible entrance.","🚪"],["meeting","I want to join the conversation.","👥"],
+  ["repeat-kindly","Please explain that another way.","💬"],["privacy","I would like to speak in private.","🔒"]
 ].map(([id,label,sym])=>({id:"quick-"+id,label,sym,pos:"social",builtin:true}));
 function builtinItems(t){
   if (t==="core") return CORE;
@@ -1508,13 +1516,22 @@ function renderStrip(){
   const box = $("msg"); box.replaceChildren(); box.dataset.fit = "0";
   if (msg.length || typing) lastCleared = null;
   saveMsg();
+  const text = [...msg.map(w=>w.label),typing].filter(Boolean).join(" ");
+  const canUndo = !text && lastCleared && Date.now() - lastCleared.t < 15000;
+  const back = $("delBtn");
+  const backLabel = canUndo ? (LANG==="es" ? "Deshacer borrado" : "Undo clear") : T("Delete last word");
+  back.setAttribute("aria-label", backLabel);
+  back.querySelector(".txt").textContent = canUndo ? (LANG==="es" ? "Deshacer" : "Undo") : T("Back");
+  const prompt = LANG==="es" ? "Mensaje. Pulsa para hablar." : "Message. Tap to speak it.";
+  box.setAttribute("aria-label", text ? prompt+" "+text : prompt);
+  const announcement = $("messageAnnouncement");
+  const spoken = text || (LANG==="es" ? "Mensaje vacío" : "Message empty");
+  if (announcement.textContent!==spoken) announcement.textContent=spoken;
   if (!msg.length && !typing){
     box.append(el("span","ph", T(m()==="k" ? "Tap words to talk" : "Tap words or type to build a message")));
-    if (lastCleared && Date.now() - lastCleared.t < 15000){
-      const u = el("button","chipbtn undoclr", "↩ " + T("Undo clear")); u.type = "button";
-      u.onclick = e => { e.stopPropagation(); msg = lastCleared.msg; typing = lastCleared.typing; lastCleared = null; renderStrip(); refreshPred(); };
-      box.append(u);
-    }
+    // Back stays in its familiar position and becomes Undo; no nested interactive control.
+    if (canUndo) box.append(el("span","ph",LANG==="es" ? "Usa Deshacer para recuperar el mensaje" : "Use Undo to restore the message"));
+    $("formBtn").disabled = true;
     return;
   }
   for (const w of msg){
@@ -1532,18 +1549,32 @@ function renderStrip(){
 
 function renderTabs(){
   const box = $("tabs"); box.replaceChildren();
-  for (const t of tabsFor()){
+  const available = tabsFor();
+  if (!available.includes(tab) && available.length) tab = available[0];
+  for (const t of available){
     const meta = tabMeta(t);
     const b = el("button","tab"); b.setAttribute("role","tab"); b.setAttribute("aria-selected", t===tab);
+    b.id = "group-tab-"+t; b.setAttribute("aria-controls","board"); b.tabIndex = t===tab ? 0 : -1;
     b.dataset.tab = t;
     if (!S.wordsOnly) b.append(el("span",null,meta.sym));
     b.append(el("span",null,meta.name));
     b.onclick = () => {
       if (t==="groups" && tab==="groups" && sub){ sub=null; renderBoard(); restartScan(); return; }
-      if (tab!==t){ tab=t; if (t==="groups") sub=null; renderTabs(); renderBoard(); restartScan(); }
+      if (tab!==t){ const restoreFocus=document.activeElement===b; tab=t; if (t==="groups") sub=null; renderTabs(); renderBoard(); restartScan();
+        if (restoreFocus) document.getElementById("group-tab-"+t)?.focus({preventScroll:true}); }
+    };
+    b.onkeydown = e => {
+      if (!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+      e.preventDefault(); const i=available.indexOf(t);
+      const next=e.key==="Home"?available[0]:e.key==="End"?available.at(-1):available[(i+(e.key==="ArrowRight"?1:-1)+available.length)%available.length];
+      document.getElementById("group-tab-"+next)?.click();
+      document.getElementById("group-tab-"+next)?.focus();
     };
     box.append(b);
   }
+  const board=$("board");
+  if(available.length){board.setAttribute("aria-labelledby","group-tab-"+tab);board.removeAttribute("aria-label");}
+  else{board.removeAttribute("aria-labelledby");board.setAttribute("aria-label",LANG==="es"?"Tablero de palabras":"Word board");}
 }
 
 function tileFor(it){
@@ -2674,7 +2705,7 @@ function makeSheet(label, cls=""){
   const sheet = el("div","sheet"); sheet.setAttribute("role","dialog"); sheet.setAttribute("aria-label",label);
   const panel = el("div","panel "+cls); sheet.append(panel); document.body.append(sheet);
   const close = () => { sheet.remove(); restartScan(); };
-  sheet.addEventListener("click", e=>{ if (e.target===sheet) close(); });
+  sheet.addEventListener("click", e=>{ if (e.target===sheet && !sheet.hasAttribute("data-keep-open")) close(); });
   return {sheet, panel, close};
 }
 function spotlight(node, words){
@@ -2692,6 +2723,7 @@ function guarded(btn, action0){
   const cancel = tell => { if (t && t!=="done"){ clearTimeout(t); t=null; btn.classList.remove("holding"); if (tell) toast("Caregivers: hold for 2 seconds to open this."); } };
   btn.addEventListener("pointerup", ()=>cancel(true));
   btn.addEventListener("pointerleave", ()=>cancel(false));
+  btn.addEventListener("pointercancel", ()=>cancel(false));
   btn.addEventListener("click", e=>{ if (!S.lock || e.detail===0) action(); t = null; });
 }
 document.addEventListener("keydown", e=>{ if (e.key==="Escape"){ const s=[...document.querySelectorAll(".sheet")].pop(); if (s){ s.remove(); restartScan(); } } });
@@ -2700,7 +2732,7 @@ document.addEventListener("keydown", e=>{ if (e.key==="Escape"){ const s=[...doc
 /* v1.16: trial feedback. Families answer a few questions and send them by email or text from their own phone.
    Nothing is sent by SayEveryWay itself. To remove this section later, set FEEDBACK_ON to false. */
 const FEEDBACK_ON = true;
-const APP_VER = "SayEveryWay 2.2.0-rc.3";   // keep in step with VERSION in sw.js
+const APP_VER = "SayEveryWay 2.2.0-rc.6";   // keep in step with VERSION in sw.js
 const FEEDBACK_EMAIL = "Mclearn2025@gmail.com", FEEDBACK_PHONE = "6018089559";
 const FB_RATE = [
   ["setup","How easy was it to set up?"],
@@ -2788,6 +2820,7 @@ function openMenu(){
     if (k==="guide-faq") return openGuide("faq");
     if (k==="people") return openPeople();
     if (k==="profile") return openProfileEditor();
+    if (k==="setup") return openGuidedSetup();
     if (k==="check") return openLevelCheck();
     if (k==="add") return addPerson();
     if (k==="dash") return openDashboard();
@@ -2838,11 +2871,22 @@ function openMenu(){
     ["guide-faq","❓","Questions","Type a question, get an answer"]
   ]);
   group("Help", [["help","🆘","Help card","Shows and says who to call","sos"]]);
+  // Public, read-only institutional information. No profile data or identity is passed.
+  if (!window.Capacitor?.isNativePlatform?.()){
+    const sec=el("div","sec");
+    sec.append(el("h3",null,LANG==="es"?"Escuelas y organizaciones":"Schools and organizations"));
+    const link=el("a","mtile"); link.href=LANG==="es"?"institutions.html#es":"institutions.html";
+    link.style.textDecoration="none"; link.append(el("span","mi","🏫"));
+    const label=el("span","mt",LANG==="es"?"Pilotos y accesibilidad":"Pilots and accessibility");
+    label.append(el("small",null,LANG==="es"?"Guía de evaluación y privacidad":"Evaluation guide, privacy and purchasing"));
+    link.append(label); sec.append(link); panel.append(sec);
+  }
   if (needsBackup()) group("Keep their words safe", [["backupnow","💾","Save this week's backup",state.lastBackup?"Last one "+fmtDay(state.lastBackup)+". It takes a few seconds.":"No backup yet. It takes a few seconds."]], {care:true});
   if (FEEDBACK_ON) group("Help make SayEveryWay better", [["feedback","💬","Tell us what you think","A few quick questions, about 3 minutes"]], {care:true});
   group("Caregivers 🔒", [
     ["dash","📊","Dashboard","Progress, setup steps, safety"],
-    ["profile","🪪","Edit profile","Name, age, favorites, level"],
+    ["setup","🧭","Guided setup","Step-by-step board choices"],
+    ["profile","🪪","Edit profile","All profile options"],
     ["check","🧭","Level check","Suggests the right level"],
     ["add","➕","Add a person","Their own words and progress"],
     ["words","✏️","Edit words","Add words and photos"],
@@ -2921,6 +2965,7 @@ function openDashboard(){
       if (k==="rsave"){ await saveReportFile(); return; }
       close();
       if (k==="profile") return openProfileEditor();
+    if (k==="setup") return openGuidedSetup();
       if (k==="check") return openLevelCheck();
       if (k==="helppractice") return openHelpPractice();
       if (k==="card") return openTalkCard();
@@ -3176,7 +3221,7 @@ const AVATARS = ["🙂","😀","😎","🦊","🐻","🐱","🐶","🦁","🐸",
 function renderWho(){
   const P = state.profile;
   $("whoAv").textContent = P.avatar || "🙂";
-  $("whoNm").textContent = P.name || "Add a profile";
+  $("whoNm").textContent = P.name || "My board";
   $("whoLv").textContent = "L" + lv();
   $("whoBtn").setAttribute("aria-label", `${P.name || "No profile name yet"}, Level ${lv()}. Tap to switch people.`);
   $("findBtn").hidden = off("find");
@@ -3198,13 +3243,7 @@ async function switchProfile(id){
   await loadPerson(id);
   const n = state.profile.name; toast(n ? `Now talking: ${n}` : "Switched profile"); say(n ? `Hi ${n}!` : "Hi!");
 }
-async function addPerson(){
-  clearTimeout(idbTimer); await flushIDB(); syncReg();
-  REG.active = "p" + Date.now().toString(36); writeReg();
-  const langNow = LANG; adopt({}); S.lang = langNow; S.lvl = 1; Object.assign(S, LEVELS[1].set); state.guideSeen = true; state.profileAsked = true;
-  msg = []; typing = ""; tab = "core"; sub = null;
-  save(); apply(); openProfileEditor({isNew:true});
-}
+function addPerson(){ openGuidedSetup({newPerson:true}); }
 async function deletePerson(id){
   if (REG.list.length < 2) return;
   try { localStorage.removeItem(lsKey(id)); localStorage.removeItem(msgKey(id)); } catch {}
@@ -3224,10 +3263,11 @@ function openPeople(){
   const {panel, close} = makeSheet("Who's talking","people-sheet");
   panel.innerHTML = `<div class="phead"><h2>Who's talking?</h2><button class="btn primary" id="pClose">Close</button></div>
     <div class="people">${REG.list.map(p=>`<button class="pcard" data-pid="${esc(p.id)}" aria-current="${p.id===REG.active}"><span class="av" aria-hidden="true">${esc(p.avatar||"🙂")}</span><span>${esc(p.name||"No name yet")}</span><small>Level ${p.lvl||2} · ${esc(LEVELS[p.lvl||2].tag)}</small></button>`).join("")}</div>
-    <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn" id="pEdit">✏️ Edit ${esc(state.profile.name||"this profile")}<span class="ring"></span></button><button class="btn" id="pAdd">➕ Add a person<span class="ring"></span></button></div>
+    <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn" id="pSetup">🧭 Guided setup<span class="ring"></span></button><button class="btn" id="pEdit">✏️ Edit ${esc(state.profile.name||"this profile")}<span class="ring"></span></button><button class="btn" id="pAdd">➕ Add a person<span class="ring"></span></button></div>
     <p class="note">Each person has their own words, voice, level, progress and backups.${S.lock?" Caregivers: hold Edit or Add for 2 seconds.":""}</p>`;
   panel.querySelector("#pClose").onclick = close;
   panel.querySelectorAll("[data-pid]").forEach(b=>b.onclick = async () => { close(); await switchProfile(b.dataset.pid); });
+  guarded(panel.querySelector("#pSetup"), ()=>{ close(); openGuidedSetup(); });
   guarded(panel.querySelector("#pEdit"), ()=>{ close(); openProfileEditor(); });
   guarded(panel.querySelector("#pAdd"), ()=>{ close(); addPerson(); });
 }
@@ -3246,6 +3286,89 @@ function picPreview(style){
                : `<span style="font-size:26px;line-height:32px" aria-hidden="true">${esc(it.sym||"")}</span>`;
   }).join("");
 }
+/* RC5: choice-led setup. The draft never changes the active profile until Save.
+   No diagnosis, identity, assessment or required name. Any input method may use native controls. */
+function openGuidedSetup({welcome=false,newPerson=false}={}){
+  const {sheet,panel,close}=makeSheet("Guided setup","guided-setup");
+  panel.dataset.notr="1";sheet.dataset.keepOpen="1";
+  const original = newPerson ? normalize({settings:{lang:S.lang,lvl:1,...LEVELS[1].set}}) : state;
+  const current = original.settings, p=original.profile;
+  const initial={lang:current.lang,age:p.age||"",level:newPerson?1:lv(),style:current.wordsOnly?"text":current.pics,
+    scan:current.scan,contrast:!!current.contrast,name:p.name||""};
+  const d={...initial,hold:current.holdMs>0,dwell:current.dwellMs>0,slower:current.rate<=0.75,quiet:current.look==="calm",text:!!current.showText};
+  const before={...d}; let step=0, busy=false, styleTouched=false;
+  const tr=(en,es)=>d.lang==="es"?es:en;
+  const choose=(key,items)=>`<div class="setup-choices">${items.map(([v,title,desc,extra])=>`<label class="setup-option"><input type="radio" name="setup-${key}" value="${esc(String(v))}" ${String(d[key])===String(v)?"checked":""}><span><strong>${esc(title)}</strong>${desc?`<small>${esc(desc)}</small>`:""}${extra||""}</span></label>`).join("")}</div>`;
+  const check=(key,title,desc)=>`<label class="setup-option"><input type="checkbox" data-setup-check="${key}" ${d[key]?"checked":""}><span><strong>${esc(title)}</strong><small>${esc(desc)}</small></span></label>`;
+  const finish=()=>{if(welcome){state.profileAsked=true;state.guideSeen=true;save();}close();};
+  const render=()=>{
+    panel.lang=d.lang;
+    const names=[tr("Language and age","Idioma y edad"),tr("Words and pictures","Palabras e imágenes"),tr("Access preferences","Preferencias de acceso"),tr("Review and start","Revisar y empezar")];
+    sheet.setAttribute("aria-label",tr("Guided setup","Configuración guiada"));
+    let content="";
+    if(step===0){
+      content=`<p>${tr("Choose the language and the topics that feel right. You can skip the age question.","Elija el idioma y los temas que prefiera. Puede omitir la pregunta de edad.")}</p>
+      <fieldset><legend>${tr("Language","Idioma")}</legend>${choose("lang",[["en","English","Use English"],["es","Español","Usar español"]])}</fieldset>
+      <fieldset><legend>${tr("Age group (optional)","Grupo de edad (opcional)")}</legend>${choose("age",[["",tr("Prefer not to say","Prefiero no decirlo"),tr("Keep the current topics","Mantener los temas actuales")],["young",tr("Young child","Niñez temprana"),tr("Under 8","Menor de 8 años")],["child",tr("Child","Niño o niña"),tr("8 to 12","8 a 12 años")],["teen",tr("Teen","Adolescente"),tr("13 to 17","13 a 17 años")],["adult",tr("Adult","Persona adulta"),tr("Work and everyday adult vocabulary","Palabras del trabajo y la vida adulta")]])}</fieldset>`;
+    } else if(step===1){
+      content=`<p>${tr("Choose what is comfortable to see and use. A smaller starter board does not remove words or measure ability.","Elija lo que sea cómodo para ver y usar. Un tablero inicial más pequeño no elimina palabras ni mide la capacidad.")}</p>
+      <fieldset><legend>${tr("Starting board","Tablero inicial")}</legend>${choose("level",[[1,tr("12 large starter words","12 palabras iniciales grandes"),tr("Scroll for all the other words.","Desplácese para ver las demás palabras.")],[2,tr("24 starter words","24 palabras iniciales"),tr("More choices come first.","Más opciones al principio.")],[3,tr("48 core words","48 palabras básicas"),tr("More words together.","Más palabras juntas.")],[4,tr("84 core words","84 palabras básicas"),tr("Best on larger screens.","Mejor en pantallas grandes.")]])}</fieldset>
+      <fieldset><legend>${tr("Picture or text style","Estilo de imágenes o texto")}</legend>${choose("style",[["symbols",tr("Communication symbols","Símbolos de comunicación"),tr("Simple illustrations for all ages.","Ilustraciones sencillas para todas las edades."),`<span class="setup-preview" aria-hidden="true">${picPreview("symbols")}</span>`],["3d",tr("3D pictures","Imágenes 3D"),tr("Colorful illustrated objects.","Objetos ilustrados con colores."),`<span class="setup-preview" aria-hidden="true">${picPreview("3d")}</span>`],["emoji","Emoji",tr("Familiar small pictures.","Imágenes pequeñas conocidas."),`<span class="setup-preview" aria-hidden="true">${picPreview("emoji")}</span>`],["text",tr("Words only","Solo palabras"),tr("Text without pictures.","Texto sin imágenes.")]])}</fieldset>`;
+    } else if(step===2){
+      content=`<p>${tr("Select only the options you want. You can leave everything as it is. Try access methods with the person who will use the board.","Seleccione solo las opciones que quiera. Puede dejar todo como está. Pruebe los métodos de acceso con la persona que utilizará el tablero.")}</p>
+      <fieldset><legend>${tr("How to select words","Cómo seleccionar palabras")}</legend>${choose("scan",[["off",tr("Direct touch, mouse or keyboard","Toque directo, ratón o teclado"),tr("Choose a word directly.","Seleccione una palabra directamente.")],["switch",tr("Switch scanning","Barrido con pulsador"),tr("The board highlights choices one by one.","El tablero resalta las opciones una por una.")],["listen",tr("Listening scan","Barrido auditivo"),tr("The board reads choices aloud; a local voice is needed.","El tablero lee las opciones; necesita una voz local.")]])}</fieldset>
+      <fieldset><legend>${tr("Extra help (optional)","Ayuda adicional (opcional)")}</legend><div class="setup-choices">${check("contrast",tr("High contrast","Alto contraste"),tr("Clearer button borders and text.","Bordes y texto más claros."))}${check("hold",tr("Prevent accidental taps","Evitar toques accidentales"),tr("Press briefly before selecting a word.","Mantenga pulsado brevemente antes de seleccionar.") )}${check("dwell",tr("Dwell selection","Selección por permanencia"),tr("For a compatible head mouse or eye-gaze pointer; rest on a word to choose.","Para un puntero ocular o de cabeza compatible; manténgalo sobre la palabra."))}${check("slower",tr("Slower speech","Voz más lenta"),tr("Give listeners more time.","Dé más tiempo para escuchar."))}${check("quiet",tr("Calm appearance (recommended)","Apariencia tranquila (recomendada)"),tr("Reduce decorative movement; uncheck only if you prefer movement.","Reduzca el movimiento decorativo; desmarque solo si prefiere movimiento."))}${check("text",tr("Show spoken messages as text","Mostrar mensajes hablados como texto"),tr("Useful in noisy settings or when audio is not helpful.","Útil cuando hay ruido o el audio no ayuda."))}</div></fieldset>
+      <p class="setup-tip">${tr("Switch and dwell use compatible device controls; they are not built-in eye tracking. The setup screens support touch and keyboard. A communication partner can help with initial setup.","El pulsador y la permanencia requieren controles compatibles; no incluyen seguimiento ocular. La configuración admite toque y teclado. Un acompañante puede ayudar al principio.")}</p>`;
+    } else {
+      content=`<p>${tr("You are ready to try the board. No name, diagnosis, email or account is required.","Ya puede probar el tablero. No necesita nombre, diagnóstico, correo ni cuenta.")}</p>
+      <label class="setup-name" for="setup-name">${tr("Name or nickname (optional)","Nombre o apodo (opcional)")}</label><input id="setup-name" maxlength="30" autocomplete="off" value="${esc(d.name)}" placeholder="${tr("Leave blank if you prefer","Déjelo en blanco si lo prefiere")}">
+      <div class="setup-summary"><strong>${tr("Your choices","Sus opciones")}</strong><p>${d.lang==="es"?"Español":"English"} · ${[12,24,48,84][Number(d.level)-1]} ${tr("core words first","palabras básicas primero")} · ${({text:tr("Words only","Solo palabras"),symbols:tr("Symbols","Símbolos"),"3d":tr("3D pictures","Imágenes 3D"),emoji:"Emoji"})[d.style]||""}</p></div>
+      <p class="setup-tip">${tr("Try a word, then Speak or Show. Use Menu → How to talk for help. Later, use Guided setup or All settings to adjust the board. Choose with the communicator, not for them.","Pruebe una palabra y luego Hablar o Mostrar. Use Menú → Cómo hablar para obtener ayuda. Más adelante ajuste el tablero en Configuración guiada o Todos los ajustes. Elijan con la persona que se comunica.")}</p>
+      <p class="note">${tr("Profile preferences stay on this device. Do not enter personal or health details in a shared test profile.","Las preferencias se guardan en el dispositivo. No introduzca datos personales ni de salud en un perfil de prueba compartido.")}</p>`;
+    }
+    panel.innerHTML=`<div class="setup-head"><button class="btn" id="setup-cancel" data-modal-close>${newPerson?tr("Cancel","Cancelar"):welcome?tr("Talk now without setup","Hablar sin configurar"):tr("Close without saving","Cerrar sin guardar")}</button><p class="setup-count">${tr("Step","Paso")} ${step+1} ${tr("of","de")} 4</p></div><div class="setup-progress" aria-hidden="true">${names.map((_,i)=>`<span class="${i<=step?"done":""}"></span>`).join("")}</div><div class="setup-body"><h2 id="setup-heading" tabindex="-1">${names[step]}</h2>${content}</div><div class="setup-footer"><div class="setup-nav">${step>0?`<button class="btn" id="setup-back">${tr("Back","Atrás")}</button>`:""}<button class="btn primary" id="setup-next">${step===3?(newPerson?tr("Create and start","Crear y empezar"):tr("Save and start","Guardar y empezar")):tr("Continue","Continuar")}</button></div>${step!==3?`<button class="btn setup-skip" id="setup-skip">${tr("Skip to review","Ir a la revisión")}</button>`:""}</div>`;
+    const q=x=>panel.querySelector(x);
+    q("#setup-cancel").onclick=finish;
+    panel.querySelectorAll('input[type="radio"]').forEach(i=>i.onchange=()=>{
+      const k=i.name.slice(6);d[k]=k==="level"?Number(i.value):i.value;
+      if(k==="style")styleTouched=true;
+      if(k==="age" && (welcome||newPerson) && !styleTouched && (d.age==="teen"||d.age==="adult"))d.style="symbols";
+      if(k==="lang"){render();q(`input[name="setup-lang"][value="${d.lang}"]`)?.focus();}
+    });
+    panel.querySelectorAll("[data-setup-check]").forEach(i=>i.onchange=()=>d[i.dataset.setupCheck]=i.checked);
+    if(q("#setup-name"))q("#setup-name").oninput=e=>d.name=e.target.value;
+    const move=n=>{step=n;render();q(".setup-body").scrollTop=0;q("#setup-heading").focus();};
+    if(q("#setup-back"))q("#setup-back").onclick=()=>move(step-1);
+    if(q("#setup-skip"))q("#setup-skip").onclick=()=>move(3);
+    q("#setup-next").onclick=async()=>{
+      if(step<3){move(step+1);return;}
+      if(busy)return;busy=true;panel.querySelectorAll("button,input").forEach(x=>x.disabled=true);
+      if(newPerson){
+        clearTimeout(idbTimer);await flushIDB();syncReg();
+        REG.active="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);writeReg();
+        adopt({settings:{lang:initial.lang,lvl:1,...LEVELS[1].set}});SIGNS=new Set();loadSigns();
+        loadMsg();lastAct={key:"",time:-Infinity};tab="core";sub=null;if(learn.on)stopLearn();
+      }
+      const changed=k=>d[k]!==before[k];
+      state.profile.name=d.name.trim().slice(0,30);
+      if(changed("lang")){S.lang=d.lang;S.voiceURI="";}
+      if(changed("age")){state.profile.age=d.age;if(d.age)S.mode=ageOf(d.age)[3];}
+      if(changed("level")){S.lvl=d.level;Object.assign(S,LEVELS[d.level].set);}
+      if(changed("style")){S.wordsOnly=d.style==="text";if(d.style!=="text")S.pics=d.style;}
+      if(changed("scan")){S.scan=d.scan;if(d.scan!=="off")S.scanMs=Math.max(S.scanMs,d.scan==="listen"?2500:2000);}
+      if(changed("contrast"))S.contrast=d.contrast;
+      if(changed("hold")){S.holdMs=d.hold?300:0;if(d.hold)S.debounceMs=Math.max(S.debounceMs,600);}
+      if(changed("dwell"))S.dwellMs=d.dwell?1000:0;
+      if(changed("slower"))S.rate=d.slower?0.75:DEFAULT.settings.rate;
+      if(changed("quiet"))S.look=d.quiet?"calm":"sparkle";
+      if(changed("text"))S.showText=d.text;
+      state.profileAsked=true;state.guideSeen=true;save();apply();close();
+      toast(d.lang==="es"?"Tablero listo.":"Your board is ready.");
+    };
+  };
+  render();
+}
+
 function openProfileEditor(opts={}){
   const {panel, close: rawClose} = makeSheet("Profile","profile");
   const P = state.profile, first = opts.isNew || opts.welcome;
@@ -3259,7 +3382,7 @@ function openProfileEditor(opts={}){
       ${opts.welcome?`<p class="note">SayEveryWay fits itself to each person. Tell it a little about who's using it. You can change any of this later.</p>`:""}
       <div class="sec"><h3>Language</h3><div class="langpick seg" role="group" aria-label="Language">${Object.entries(LANGS).map(([k,l])=>`<button data-lang="${k}" aria-pressed="${k===draft.lang}">${l.own}</button>`).join("")}</div>
         <p class="note">Words, phrases, topic pages and the voice use this language.</p></div>
-      <div class="sec"><h3>Name</h3><input type="text" id="f-name" maxlength="30" value="${esc(draft.name)}" placeholder="Their first name" autocomplete="off" aria-label="Name"></div>
+      <div class="sec"><h3>Name (optional)</h3><input type="text" id="f-name" maxlength="30" value="${esc(draft.name)}" placeholder="Name or nickname (optional)" autocomplete="off" aria-label="Name"></div>
       <div class="sec"><h3>Picture</h3><div class="avs" role="group" aria-label="Picture">${AVATARS.map(a=>`<button data-av="${a}" aria-pressed="${a===draft.avatar}" aria-label="${a}">${a}</button>`).join("")}</div></div>
       <div class="sec"><h3>Age group</h3><div class="chips" role="group" aria-label="Age group">${AGES.map(([k,n,r])=>`<button class="chipbtn" data-age="${k}" aria-pressed="${k===draft.age}">${n} <small>(${r})</small></button>`).join("")}</div>
         <p class="note">Age group picks everyday words that fit, like recess for kids or work for adults.</p></div>
@@ -3312,7 +3435,6 @@ function openProfileEditor(opts={}){
     if (q("#fDel")) q("#fDel").onclick = async () => { if (!sure){ sure=true; render(); return; } rawClose(); await deletePerson(REG.active); toast("Deleted."); };
     q("#fSave").onclick = () => {
       const name = draft.name.trim();
-      if (!name){ toast("Type their name first."); q("#f-name").focus(); return; }
       P.name = name; P.avatar = draft.avatar; P.age = draft.age; P.interests = draft.interests; S.pics = draft.pics;
       if (draft.lang !== S.lang){ S.lang = draft.lang; S.voiceURI = ""; }
       if (P.age) S.mode = ageOf(P.age)[3];
@@ -3322,14 +3444,13 @@ function openProfileEditor(opts={}){
       for (const n of draft.custom) if (!state.topics.some(t=>t.name.toLowerCase()===n.toLowerCase())) state.topics.push({id:"t-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), name:n, sym:"⭐"});
       if (!state.help.name) state.help.name = name;
       if (opts.isNew) S.look = "calm";
-      state.profileAsked = true;
+      state.profileAsked = true; if (first) state.guideSeen = true;
       const levelChanged = draft.lvl !== lv();
       S.lvl = draft.lvl; if (levelChanged || first) Object.assign(S, LEVELS[draft.lvl].set);
-      applyNeeds(levelChanged||first ? [] : (P.needs||[]), draft.needs, draft.lvl); P.needs = draft.needs;
+      if (levelChanged || first || JSON.stringify(P.needs||[])!==JSON.stringify(draft.needs)) applyNeeds(levelChanged||first ? [] : (P.needs||[]), draft.needs, draft.lvl); P.needs = draft.needs;
       save(); syncReg(); apply(); rawClose();
-      toast(`Saved ${name}'s profile.`);
-      const guideNext = () => { if (!state.guideSeen) openGuide("care", true); };
-      if (first) openLevelCheck({offer:true, after:()=>{ if (!installed()) openInstall({after:guideNext}); else guideNext(); }});
+      toast(name ? `Saved ${name}'s profile.` : "Profile saved.");
+      // The communicator can start immediately; level check and installation remain optional in Menu.
     };
     if (opts.welcome || opts.isNew) setTimeout(()=>q("#f-name")?.focus(), 80);
   };
@@ -3787,9 +3908,10 @@ if (!synth) toast("This browser can't speak out loud. Messages will show as text
 setTimeout(()=>{ if (document.querySelector(".sheet,.helpcard,.game,.bigpic,.bigmsg")) return;
   if (!state.profile.name && !state.profileAsked) {
     const {panel,close}=makeSheet("Welcome to SayEveryWay","welcome-start");
-    panel.innerHTML='<div class="phead"><h2>Welcome to SayEveryWay</h2></div><p>Choose words and pictures to communicate. You can personalize the board whenever you are ready.</p><div class="welcome-actions"><button class="btn primary" id="welcomeTalk">Start talking</button><button class="btn" id="welcomeProfile">Personalize my board</button></div>';
+    panel.innerHTML='<div class="phead"><h2>Welcome to SayEveryWay</h2></div><p>Choose words or pictures to communicate. No account, name or diagnosis is needed. You can make your board easier to use with a few optional choices.</p><div class="welcome-actions"><button class="btn primary" id="welcomeTalk" data-modal-close>Start talking now</button><button class="btn" id="welcomeProfile">Guided setup · Español / English</button><button class="btn" id="welcomeAdvanced">All profile options</button></div>';
     panel.querySelector("#welcomeTalk").onclick=()=>{state.profileAsked=true;state.guideSeen=true;save();close();};
-    panel.querySelector("#welcomeProfile").onclick=()=>{close();openProfileEditor({welcome:true});};
+    panel.querySelector("#welcomeProfile").onclick=()=>{close();openGuidedSetup({welcome:true});};
+    panel.querySelector("#welcomeAdvanced").onclick=()=>{close();openProfileEditor({welcome:true});};
   }
   else if (!state.guideSeen) openGuide("care", true); }, 700);
 })();

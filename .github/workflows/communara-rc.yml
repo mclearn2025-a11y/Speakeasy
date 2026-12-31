@@ -1,9 +1,9 @@
-name: Communara 2.2 release candidate tests
+name: SayEveryWay 2.2 release candidate tests
 on:
   pull_request:
-    branches: [main]
+    branches: [main, sayeveryway/release-candidate-2.2]
   push:
-    branches: [communara/ux-reliability-v2.2]
+    branches: [communara/ux-reliability-v2.2, sayeveryway/institutional-readiness-rc4]
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,3 +36,25 @@ jobs:
         run: |
           mkdir -p /tmp/communara-backups
           node tests/browser-backup.e2e.cjs http://127.0.0.1:8765 /tmp/communara-backups
+      - name: Build allowlisted web assets
+        run: npm run build:web
+      - name: Record build asset manifest
+        run: find dist -type f -print0 | sort -z | xargs -0 sha256sum > web-asset-manifest.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sayeveryway-web-tested
+          path: |
+            dist
+            web-asset-manifest.sha256
+          retention-days: 7
+      - name: Upload tested Cloudflare version (no production traffic)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/sayeveryway/institutional-readiness-rc4'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::No existing Cloudflare CI credentials configured. Tested artifact available; upload with approved connection separately."
+            exit 0
+          fi
+          npx --yes wrangler@4 versions upload --config wrangler.jsonc --message "SayEveryWay rc.4 institutional preview ${GITHUB_SHA}"
