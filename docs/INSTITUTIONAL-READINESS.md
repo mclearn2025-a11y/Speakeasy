@@ -1,5 +1,5 @@
 # SayEveryWay institutional readiness audit — December 30, 2026
-Owner: McLearn Media LLC | Product: SayEveryWay (Communara/Speakeasy) | RC 2.2.0-rc.4
+Owner: McLearn Media LLC | Product: SayEveryWay (Communara/Speakeasy) | RC 2.2.0-rc.5
 
 ## Evidence and limits
 - Public origin https://communara.mclearn2025.workers.dev/ showed the earlier Communara interface. A live browser selected I, want, drink and displayed all three; large tiles, key actions and caregiver menu were observed. Actual audio output, genuine offline use, emergency calls, user outcomes and native store builds were not verified in that live session.
@@ -61,3 +61,10 @@ Potential pathways to investigate:
 - Federal funding search: https://www.grants.gov/
 
 These are readiness targets, not legal conclusions, grants awarded, clinical validation, or a certification.
+
+
+## RC5: user experience and setup
+- First use: immediate communication, optional four-step guided setup, or advanced profile options. Optional name/nickname; no diagnosis, age, account or email required. Steps offer language, age/context, full vocabulary at different board densities, symbols/illustrations/emoji/text, access preferences and review. A larger or smaller board is not a disability assessment.
+- Caregiver/person setup: reversible draft; no new profile is created on cancellation. Accessibility preferences and existing individualized words remain local. Advanced editor remains for interests, custom vocabulary, family words, backups and safety. Declining setup does not prevent communication.
+- Adult autonomy: adult vocabulary selection, neutral communication symbols/text and phrases for workplace, school, community, service and self-advocacy, including requests for written instructions, time, consent, privacy and direct communication.
+- Audit and test with actual communicators: first-use comprehension; independent profile creation and revisiting setup; no accidental changes; keyboard and mobile screen reader navigation; actual switch, dwell/head pointer, low vision, hearing and sensory needs; motor challenges; literacy/linguistic and cognitive differences; partner-supported access. Ask the communicator what works; do not infer usability or clinical suitability from automated tests. Internal scanning does not extend into setup forms; keyboard/touch or partner setup is supported. Native real-device and external review still required.

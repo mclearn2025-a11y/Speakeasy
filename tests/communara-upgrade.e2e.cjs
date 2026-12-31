@@ -141,6 +141,49 @@ async function check(name, fn){ try { await fn(); cases.push('PASS '+name); } ca
     await page.goto(BASE+'/privacy.html');assert(!await page.locator('#board').count());
     await context.setOffline(false);
   });
+  await check('fresh visitor can start communicating without identity or setup',async()=>{
+    const c=await browser.newContext({viewport:{width:320,height:800}});try{
+      const p=await c.newPage();await p.goto(BASE+'/index.html');await p.waitForSelector('#welcomeTalk');
+      await p.click('#welcomeTalk');await p.waitForSelector('.welcome-start',{state:'detached'});
+      assert.equal(await p.locator('#board [data-id^="core-"]').count(),84);
+      const st=await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.v1')));
+      assert.equal(st.profile.name,'');assert.equal(st.profileAsked,true);assert.equal(st.guideSeen,true);
+      await p.locator('#board [data-id="core-0"]').click();
+      assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.msg.main')).msg[0].id),'core-0');
+    }finally{await c.close();}
+  });
+  await check('guided setup in Spanish respects adult context and optional name; all words remain available',async()=>{
+    const c=await browser.newContext({viewport:{width:320,height:800}});try{
+      const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
+      await p.goto(BASE+'/index.html');await p.click('#welcomeProfile');
+      const fits=async()=>assert(await p.evaluate(()=>{const el=document.querySelector('.guided-setup');return el.scrollWidth<=el.clientWidth+1;}));
+      await fits();await p.locator('[name=setup-lang][value=es]').check();await p.locator('[name=setup-age][value=adult]').check();
+      await p.click('#setup-next');await p.getByRole('heading',{name:'Palabras e imágenes'}).waitFor();
+      await fits();await p.locator('[name=setup-level][value="1"]').check();assert(await p.locator('[name=setup-style][value=symbols]').isChecked());
+      await p.click('#setup-next');await p.locator('[data-setup-check=contrast]').check();await p.locator('[data-setup-check=text]').check();await fits();
+      await p.click('#setup-next');await p.getByRole('heading',{name:'Revisar y empezar'}).waitFor();assert.equal(await p.locator('#setup-name').inputValue(),'');await fits();
+      await p.click('#setup-next');await p.waitForSelector('.guided-setup',{state:'detached'});
+      const st=await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.v1')));
+      assert.equal(st.profile.name,'');assert.equal(st.profile.age,'adult');assert.equal(st.settings.mode,'a');assert.equal(st.settings.lang,'es');assert.equal(st.settings.lvl,1);
+      assert.equal(st.settings.pics,'symbols');assert.equal(st.settings.contrast,true);assert.equal(st.settings.showText,true);assert.equal(await p.locator('#board [data-id^="core-"]').count(),84);
+      await p.locator('[data-tab=phrases]').click();assert.match(await p.locator('[data-id=quick-next-step]').innerText(),/siguiente paso/i);
+      await p.reload();await p.waitForSelector('#board [data-id=core-0]');await p.waitForTimeout(850);assert.equal(await p.locator('.welcome-start,.guided-setup').count(),0);assert.deepEqual(errs,[]);
+    }finally{await c.close();}
+  });
+  await check('guided setup cancellation leaves existing settings and person list unchanged',async()=>{
+    const c=await browser.newContext({viewport:{width:390,height:844}});try{
+      const p=await c.newPage();await p.addInitScript(()=>{if(!localStorage.getItem('speakeasy.v1'))localStorage.setItem('speakeasy.v1',JSON.stringify({profileAsked:true,guideSeen:true,profile:{name:'Existing'},settings:{lock:false,lvl:4,board:'84',level:'84',pics:'emoji',scale:1.5,contrast:true}}));});
+      await p.goto(BASE+'/index.html');await p.click('#whoBtn');await p.click('#pSetup');await p.locator('[name=setup-lang][value=es]').check();await p.keyboard.press('Escape');
+      await p.waitForSelector('.guided-setup',{state:'detached'});const st=await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.v1')));
+      assert.equal(st.profile.name,'Existing');assert.equal(st.settings.pics,'emoji');assert.equal(st.settings.lvl,4);assert.equal(st.settings.contrast,true);
+      const reg=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.people')));
+      const before=await reg();await p.click('#whoBtn');await p.click('#pAdd');await p.click('#setup-cancel');await p.waitForSelector('.guided-setup',{state:'detached'});assert.deepEqual(await reg(),before);
+      await p.click('#whoBtn');await p.click('#pAdd');await p.click('#setup-skip');await p.locator('#setup-name').fill('New person');await p.click('#setup-next');await p.waitForSelector('.guided-setup',{state:'detached'});
+      const after=await reg();assert.equal(after.list.length,before.list.length+1);assert.notEqual(after.active,before.active);
+      assert.equal(after.list.find(x=>x.id===after.active).name,'New person');
+      assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.v1')).profile.name),'Existing');
+    }finally{await c.close();}
+  });
   await check('no uncaught page errors',async()=>assert.deepEqual(errors,[]));
   await context.close(); await browser.close();console.log(cases.join('\n'));
   process.exit(cases.some(r=>r.startsWith('FAIL'))?1:0);

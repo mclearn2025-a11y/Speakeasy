@@ -29,3 +29,15 @@ test('release documents are refreshable and frame protection is declared',()=>{
   for(const p of ['/institutions.html','/app.js','/zipbackup.js','/privacy-es.html'])assert(headers.includes(p+'\n  Cache-Control: no-cache'));
   assert.match(headers,/X-Frame-Options: SAMEORIGIN/);
 });
+
+test('guided setup is optional, accessible and does not create profiles until committed',()=>{
+  assert.match(script,/function openGuidedSetup/);
+  assert.match(script,/function addPerson\(\)\{ openGuidedSetup\(\{newPerson:true\}\); \}/);
+  assert.match(script,/id="setup-cancel" data-modal-close/);
+  assert.match(script,/id="setup-name" maxlength="30"/);
+  assert.match(script,/id="welcomeTalk" data-modal-close/);
+  assert.doesNotMatch(script,/if \(!name\)\{ toast\("Type their name first/);
+  assert.match(script,/Please show me the next step/);
+  assert.match(script,/Por favor, muéstreme el siguiente paso/);
+  assert.match(index,/\.setup-option:focus-within/);
+});
