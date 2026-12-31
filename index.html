@@ -651,6 +651,15 @@ html[lang="es"] .tile .lbl{hyphens:auto;-webkit-hyphens:auto}
 .setup-nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .setup-nav .btn{flex:1;min-height:52px;font-size:17px}
 .setup-skip{width:100%;margin-top:10px;min-height:48px}
+
+/* Keep navigation visible while the options alone scroll. */
+.panel.guided-setup{display:flex;flex-direction:column;max-height:94%;overflow:hidden;min-height:0}
+.guided-setup .setup-head,.guided-setup .setup-progress,.setup-footer{flex:none}
+.setup-body{min-height:0;overflow:auto;overscroll-behavior:contain;flex:1 1 auto;padding:4px 3px 2px;scrollbar-gutter:stable}
+.setup-footer{background:var(--bg);padding-top:6px;border-top:1px solid var(--line)}
+.setup-footer .setup-nav{margin-top:0}
+.setup-footer .setup-skip{margin-top:4px}
+@media(max-height:450px){.guided-setup .setup-head{margin-bottom:4px}.guided-setup .setup-skip{min-height:44px}.setup-nav .btn{min-height:44px}}
 @media(min-width:800px){.guided-setup{max-width:620px}}
 @media(forced-colors:active){.setup-option:has(input:checked){outline:2px solid Highlight}.setup-progress .done{background:Highlight}}
 </style>

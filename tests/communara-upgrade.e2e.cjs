@@ -156,7 +156,7 @@ async function check(name, fn){ try { await fn(); cases.push('PASS '+name); } ca
     const c=await browser.newContext({viewport:{width:320,height:800}});try{
       const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
       await p.goto(BASE+'/index.html');await p.click('#welcomeProfile');
-      const fits=async()=>assert(await p.evaluate(()=>{const el=document.querySelector('.guided-setup');return el.scrollWidth<=el.clientWidth+1;}));
+      const fits=async()=>assert(await p.evaluate(()=>{const el=document.querySelector('.guided-setup'),next=document.querySelector('#setup-next').getBoundingClientRect();return el.scrollWidth<=el.clientWidth+1 && next.top>=0 && next.bottom<=innerHeight+1 && next.width>=44 && next.height>=44;}),"navigation must remain visible and large enough");
       await fits();await p.locator('[name=setup-lang][value=es]').check();await p.locator('[name=setup-age][value=adult]').check();
       await p.click('#setup-next');await p.getByRole('heading',{name:'Palabras e imágenes'}).waitFor();
       await fits();await p.locator('[name=setup-level][value="1"]').check();assert(await p.locator('[name=setup-style][value=symbols]').isChecked());
@@ -173,7 +173,7 @@ async function check(name, fn){ try { await fn(); cases.push('PASS '+name); } ca
   await check('guided setup cancellation leaves existing settings and person list unchanged',async()=>{
     const c=await browser.newContext({viewport:{width:390,height:844}});try{
       const p=await c.newPage();await p.addInitScript(()=>{if(!localStorage.getItem('speakeasy.v1'))localStorage.setItem('speakeasy.v1',JSON.stringify({profileAsked:true,guideSeen:true,profile:{name:'Existing'},settings:{lock:false,lvl:4,board:'84',level:'84',pics:'emoji',scale:1.5,contrast:true}}));});
-      await p.goto(BASE+'/index.html');await p.click('#whoBtn');await p.click('#pSetup');await p.locator('[name=setup-lang][value=es]').check();await p.keyboard.press('Escape');
+      await p.goto(BASE+'/index.html');await p.setViewportSize({width:1000,height:700});await p.click('#whoBtn');await p.click('#pSetup');await p.locator('[name=setup-lang][value=es]').check();await p.mouse.click(10,10);assert(await p.locator('.guided-setup').isVisible());await p.keyboard.press('Escape');
       await p.waitForSelector('.guided-setup',{state:'detached'});const st=await p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.v1')));
       assert.equal(st.profile.name,'Existing');assert.equal(st.settings.pics,'emoji');assert.equal(st.settings.lvl,4);assert.equal(st.settings.contrast,true);
       const reg=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('speakeasy.people')));

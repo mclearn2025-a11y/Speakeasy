@@ -1,6 +1,6 @@
 # SayEveryWay (formerly Communara / Speakeasy)
 
-**Current web release candidate: 2.2.0-rc.5.** The live Communara origin may still serve an older production version. Do not confuse a preview with a production release.
+**Current web release candidate: 2.2.0-rc.6.** The live Communara origin may still serve an older production version. Do not confuse a preview with a production release.
 
 - [Institutional evaluation guide](institutions.html): product overview, pilot worksheet, privacy, accessibility and procurement readiness.
 - [Institutional audit and release gates](docs/INSTITUTIONAL-READINESS.md).

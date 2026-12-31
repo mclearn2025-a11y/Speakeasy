@@ -2705,7 +2705,7 @@ function makeSheet(label, cls=""){
   const sheet = el("div","sheet"); sheet.setAttribute("role","dialog"); sheet.setAttribute("aria-label",label);
   const panel = el("div","panel "+cls); sheet.append(panel); document.body.append(sheet);
   const close = () => { sheet.remove(); restartScan(); };
-  sheet.addEventListener("click", e=>{ if (e.target===sheet) close(); });
+  sheet.addEventListener("click", e=>{ if (e.target===sheet && !sheet.hasAttribute("data-keep-open")) close(); });
   return {sheet, panel, close};
 }
 function spotlight(node, words){
@@ -2732,7 +2732,7 @@ document.addEventListener("keydown", e=>{ if (e.key==="Escape"){ const s=[...doc
 /* v1.16: trial feedback. Families answer a few questions and send them by email or text from their own phone.
    Nothing is sent by SayEveryWay itself. To remove this section later, set FEEDBACK_ON to false. */
 const FEEDBACK_ON = true;
-const APP_VER = "SayEveryWay 2.2.0-rc.5";   // keep in step with VERSION in sw.js
+const APP_VER = "SayEveryWay 2.2.0-rc.6";   // keep in step with VERSION in sw.js
 const FEEDBACK_EMAIL = "Mclearn2025@gmail.com", FEEDBACK_PHONE = "6018089559";
 const FB_RATE = [
   ["setup","How easy was it to set up?"],
@@ -3290,7 +3290,7 @@ function picPreview(style){
    No diagnosis, identity, assessment or required name. Any input method may use native controls. */
 function openGuidedSetup({welcome=false,newPerson=false}={}){
   const {sheet,panel,close}=makeSheet("Guided setup","guided-setup");
-  panel.dataset.notr="1";
+  panel.dataset.notr="1";sheet.dataset.keepOpen="1";
   const original = newPerson ? normalize({settings:{lang:S.lang,lvl:1,...LEVELS[1].set}}) : state;
   const current = original.settings, p=original.profile;
   const initial={lang:current.lang,age:p.age||"",level:newPerson?1:lv(),style:current.wordsOnly?"text":current.pics,
@@ -3301,7 +3301,6 @@ function openGuidedSetup({welcome=false,newPerson=false}={}){
   const choose=(key,items)=>`<div class="setup-choices">${items.map(([v,title,desc,extra])=>`<label class="setup-option"><input type="radio" name="setup-${key}" value="${esc(String(v))}" ${String(d[key])===String(v)?"checked":""}><span><strong>${esc(title)}</strong>${desc?`<small>${esc(desc)}</small>`:""}${extra||""}</span></label>`).join("")}</div>`;
   const check=(key,title,desc)=>`<label class="setup-option"><input type="checkbox" data-setup-check="${key}" ${d[key]?"checked":""}><span><strong>${esc(title)}</strong><small>${esc(desc)}</small></span></label>`;
   const finish=()=>{if(welcome){state.profileAsked=true;state.guideSeen=true;save();}close();};
-  sheet.onclick=e=>{if(e.target===sheet&&!busy) finish();};
   const render=()=>{
     panel.lang=d.lang;
     const names=[tr("Language and age","Idioma y edad"),tr("Words and pictures","Palabras e imágenes"),tr("Access preferences","Preferencias de acceso"),tr("Review and start","Revisar y empezar")];
@@ -3327,7 +3326,7 @@ function openGuidedSetup({welcome=false,newPerson=false}={}){
       <p class="setup-tip">${tr("Try a word, then Speak or Show. Use Menu → How to talk for help. Later, use Guided setup or All settings to adjust the board. Choose with the communicator, not for them.","Pruebe una palabra y luego Hablar o Mostrar. Use Menú → Cómo hablar para obtener ayuda. Más adelante ajuste el tablero en Configuración guiada o Todos los ajustes. Elijan con la persona que se comunica.")}</p>
       <p class="note">${tr("Profile preferences stay on this device. Do not enter personal or health details in a shared test profile.","Las preferencias se guardan en el dispositivo. No introduzca datos personales ni de salud en un perfil de prueba compartido.")}</p>`;
     }
-    panel.innerHTML=`<div class="setup-head"><button class="btn" id="setup-cancel" data-modal-close>${newPerson?tr("Cancel","Cancelar"):tr("Close without saving","Cerrar sin guardar")}</button><p class="setup-count">${tr("Step","Paso")} ${step+1} ${tr("of","de")} 4</p></div><div class="setup-progress" aria-hidden="true">${names.map((_,i)=>`<span class="${i<=step?"done":""}"></span>`).join("")}</div><h2 id="setup-heading" tabindex="-1">${names[step]}</h2>${content}<div class="setup-nav">${step>0?`<button class="btn" id="setup-back">${tr("Back","Atrás")}</button>`:""}<button class="btn primary" id="setup-next">${step===3?(newPerson?tr("Create and start","Crear y empezar"):tr("Save and start","Guardar y empezar")):tr("Continue","Continuar")}</button></div>${step!==3?`<button class="btn setup-skip" id="setup-skip">${tr("Skip to review","Ir a la revisión")}</button>`:""}`;
+    panel.innerHTML=`<div class="setup-head"><button class="btn" id="setup-cancel" data-modal-close>${newPerson?tr("Cancel","Cancelar"):welcome?tr("Talk now without setup","Hablar sin configurar"):tr("Close without saving","Cerrar sin guardar")}</button><p class="setup-count">${tr("Step","Paso")} ${step+1} ${tr("of","de")} 4</p></div><div class="setup-progress" aria-hidden="true">${names.map((_,i)=>`<span class="${i<=step?"done":""}"></span>`).join("")}</div><div class="setup-body"><h2 id="setup-heading" tabindex="-1">${names[step]}</h2>${content}</div><div class="setup-footer"><div class="setup-nav">${step>0?`<button class="btn" id="setup-back">${tr("Back","Atrás")}</button>`:""}<button class="btn primary" id="setup-next">${step===3?(newPerson?tr("Create and start","Crear y empezar"):tr("Save and start","Guardar y empezar")):tr("Continue","Continuar")}</button></div>${step!==3?`<button class="btn setup-skip" id="setup-skip">${tr("Skip to review","Ir a la revisión")}</button>`:""}</div>`;
     const q=x=>panel.querySelector(x);
     q("#setup-cancel").onclick=finish;
     panel.querySelectorAll('input[type="radio"]').forEach(i=>i.onchange=()=>{
@@ -3338,7 +3337,7 @@ function openGuidedSetup({welcome=false,newPerson=false}={}){
     });
     panel.querySelectorAll("[data-setup-check]").forEach(i=>i.onchange=()=>d[i.dataset.setupCheck]=i.checked);
     if(q("#setup-name"))q("#setup-name").oninput=e=>d.name=e.target.value;
-    const move=n=>{step=n;render();panel.scrollTop=0;q("#setup-heading").focus();};
+    const move=n=>{step=n;render();q(".setup-body").scrollTop=0;q("#setup-heading").focus();};
     if(q("#setup-back"))q("#setup-back").onclick=()=>move(step-1);
     if(q("#setup-skip"))q("#setup-skip").onclick=()=>move(3);
     q("#setup-next").onclick=async()=>{

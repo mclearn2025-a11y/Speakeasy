@@ -1,5 +1,5 @@
 # SayEveryWay institutional readiness audit — December 30, 2026
-Owner: McLearn Media LLC | Product: SayEveryWay (Communara/Speakeasy) | RC 2.2.0-rc.5
+Owner: McLearn Media LLC | Product: SayEveryWay (Communara/Speakeasy) | RC 2.2.0-rc.6
 
 ## Evidence and limits
 - Public origin https://communara.mclearn2025.workers.dev/ showed the earlier Communara interface. A live browser selected I, want, drink and displayed all three; large tiles, key actions and caregiver menu were observed. Actual audio output, genuine offline use, emergency calls, user outcomes and native store builds were not verified in that live session.
